@@ -1,0 +1,17 @@
+# EN -> TR claim translation for the multilingual setting (TR claim -> EN evidence).
+# Translator from a different model family than the verifier (Gemma vs Qwen), so the
+# verifier is not evaluated on its own phrasing.
+translator:
+  base_url: http://localhost:11434/v1
+  model: translategemma:12b
+  api_key: ollama
+  temperature: 0.0
+  max_tokens: 512
+  concurrency: 2
+  timeout_s: 600
+
+datasets: [healthver, scifact]
+eval_splits: [dev, test]   # translated in full
+train_fraction: 0.25       # share of train claims (by claim text) for Run B
+seed: 42
+review_sample: 100         # random rows added to the review sheet
