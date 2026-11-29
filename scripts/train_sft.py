@@ -10,6 +10,7 @@ import json
 import math
 import time
 from pathlib import Path
+from typing import Annotated
 
 import typer
 import yaml
@@ -20,7 +21,7 @@ from claimlens.verifier.parse import parse_verdict
 
 
 def main(
-    config: Path,
+    config: Annotated[Path, typer.Option(help="Training config YAML.")],
     data_dir: Path = Path("data/processed"),
     out_dir: Path = Path("outputs/training"),
     reports_dir: Path = Path("reports/training"),
