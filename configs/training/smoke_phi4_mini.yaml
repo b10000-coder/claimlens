@@ -1,0 +1,42 @@
+# Smoke test (fallback model): does QLoRA on Phi-4-mini run on a T4, does loss go down,
+# and how fast is it? Not a quality run.
+run_name: smoke-phi4_mini
+seed: 42
+
+model:
+  name: unsloth/Phi-4-mini-instruct
+  max_seq_length: 1024
+  # Standard dense transformer: classic 4-bit QLoRA.
+  load_in_4bit: true
+  load_in_16bit: false
+
+# Must match inference (vLLM: chat_template_kwargs.enable_thinking=false).
+chat_kwargs: {enable_thinking: false}
+
+lora:
+  r: 16
+  lora_alpha: 16
+  lora_dropout: 0.0
+  bias: none
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+data:
+  train:
+    - {name: healthver, split: train}
+    - {name: scifact, split: train}
+  max_samples: 400
+  max_length: 1024
+
+train:
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 4
+  learning_rate: 2.0e-4
+  warmup_steps: 5
+  max_steps: 40
+  optim: adamw_8bit
+
+eval_samples:
+  - {name: healthver, split: dev, n: 4}
+  - {name: scifact, split: dev, n: 4}
+
+save_adapter: false
