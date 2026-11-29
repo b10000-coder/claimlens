@@ -41,9 +41,9 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 ## Phase 3 — Zero-shot verifier baseline 🖥️/⚡
 - [x] Prompt + strict JSON output schema (label, rationale sentence ids, explanation)
 - [x] Robust output parsing + failure counting
-- [ ] Compare 2–3 open base models zero-shot (e.g. Qwen / Llama / Gemma ~8B) on EN dev
+- [x] Compare 2–3 open base models zero-shot (e.g. Qwen / Llama / Gemma ~8B) on EN dev
 - [ ] Pick the base model by measurement, document why
-- [ ] Metrics: macro-F1, per-class F1, confusion matrix, parse-failure rate
+- [x] Metrics: macro-F1, per-class F1, confusion matrix, parse-failure rate
 - [ ] Note published baselines for comparison (BioNLP 2026 small-LLM QLoRA study)
 
 **Done when:** "Base" row of the main results table exists.
@@ -137,6 +137,8 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 | Keep official HealthVer splits | Claim-disjoint (1/230 test claims in train) but topic-overlapping (100% of test topics in train); kept for comparability with published results, true generalization measured by cross-dataset eval |
 | Hybrid (BM25 + bge-m3, RRF) + cross-encoder rerank as retrieval default | Each component beats the previous on every metric (SciFact test nDCG@10 0.838 → 0.867 → 0.899, recall@1 0.712 → 0.800) |
 | Verifier sees the full abstract; sentence scorers only for highlighting and as baseline | Abstracts are short (~10 sentences); best top-3 selection still loses all evidence in 9% of cases |
+| Base model candidate: Qwen3.5-4B (pending QLoRA check on T4); fallback Phi-4-mini | Zero-shot HealthVer dev macro-F1 0.621 vs 0.511, REFUTES F1 0.567 vs 0.263; Gemma 4 E4B does not start on T4 (Triton kernel needs 96 KB shared memory, T4 has 64 KB) |
+| Model selection on dev splits only | Test splits reserved for final reporting; SciFact dev (95) differences under ~2 points treated as noise (run-to-run variance) |
 
 ## Repository structure
 
