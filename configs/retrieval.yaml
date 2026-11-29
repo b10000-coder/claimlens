@@ -18,9 +18,18 @@ retrievers:
     device: auto
     batch_size: 16
     max_seq_length: 512
-  hybrid:
+  hybrid: &hybrid
     rrf_k: 60
     candidate_depth: 100
     components:
       bm25: *bm25
       dense: *dense
+  hybrid_rerank:
+    type: rerank
+    first_stage:
+      hybrid: *hybrid
+    rerank_depth: 20
+    model_name: BAAI/bge-reranker-v2-m3
+    device: auto
+    batch_size: 16
+    max_length: 512

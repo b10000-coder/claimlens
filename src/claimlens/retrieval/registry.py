@@ -22,4 +22,11 @@ def build_retriever(name: str, params: dict[str, Any] | None = None) -> Retrieve
         sub = params.pop("components")
         components = [build_retriever(n, p) for n, p in sub.items()]
         return HybridRetriever(components, **params)
+    if kind == "rerank":
+        from claimlens.retrieval.rerank import CrossEncoderScorer, RerankRetriever
+
+        ((first_name, first_params),) = params.pop("first_stage").items()
+        depth = params.pop("rerank_depth", 20)
+        first_stage = build_retriever(first_name, first_params)
+        return RerankRetriever(first_stage, CrossEncoderScorer(**params), rerank_depth=depth)
     raise ValueError(f"unknown retriever: {kind}")

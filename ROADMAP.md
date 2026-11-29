@@ -30,7 +30,7 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 - [x] BM25 baseline (`bm25s`)
 - [x] Dense: `bge-m3` (multilingual → supports TR queries later)
 - [x] Hybrid: Reciprocal Rank Fusion
-- [ ] Reranker: `bge-reranker-v2-m3`
+- [x] Reranker: `bge-reranker-v2-m3`
 - [ ] Hierarchical step: abstract → sentence (rationale selection)
 - [ ] Eval on SciFact: Recall@k, Precision@k, nDCG@10, MRR (doc level); rationale sentence P/R/F1
 - [ ] Results table: BM25 / dense / hybrid / hybrid+rerank
