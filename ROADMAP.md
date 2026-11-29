@@ -1,0 +1,157 @@
+# ClaimLens — Roadmap
+
+Evidence-grounded verification of medical claims and LLM answers, with a fine-tuned bilingual (EN/TR) verifier, calibrated abstention and self-hosted inference.
+
+Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
+
+---
+
+## Phase 0 — Project setup 🖥️
+- [x] Repo, `uv init`, Python 3.12
+- [x] Tooling: ruff, pytest, pydantic, pre-commit
+- [x] Package layout (see *Repository structure*)
+- [x] GitHub Actions: lint + unit tests
+- [x] `.env.example`
+
+**Done when:** `uv run pytest` and `uv run ruff check` pass in CI.
+
+## Phase 1 — Data 🖥️
+- [ ] Loaders: SciFact (claims + corpus), HealthVer (official splits)
+- [ ] Unified schema (pydantic): `Claim`, `Document`, `Evidence`, `Label ∈ {SUPPORTS, REFUTES, NEI}`
+- [ ] Label mapping (SciFact SUPPORT/CONTRADICT, HealthVer Supports/Refutes/Neutral → unified)
+- [ ] Splits: SciFact test labels are not public → use SciFact dev as test, carve dev from train
+- [ ] Dataset stats report (label distribution, lengths) → `reports/data_stats.md`
+- [ ] Unit tests for loaders and mapping
+
+**Done when:** one command produces cached, validated JSONL for every split.
+
+## Phase 2 — Retrieval 🖥️ (⚡ optional for embedding the large corpus)
+- [ ] `configs/` with one YAML per experiment (first: retrieval)
+- [ ] BM25 baseline (`bm25s`)
+- [ ] Dense: `bge-m3` (multilingual → supports TR queries later)
+- [ ] Hybrid: Reciprocal Rank Fusion
+- [ ] Reranker: `bge-reranker-v2-m3`
+- [ ] Hierarchical step: abstract → sentence (rationale selection)
+- [ ] Eval on SciFact: Recall@k, Precision@k, nDCG@10, MRR (doc level); rationale sentence P/R/F1
+- [ ] Results table: BM25 / dense / hybrid / hybrid+rerank
+- [ ] (Later) scale corpus to SciFact-Open (500K abstracts)
+
+**Done when:** retrieval table is in `reports/` and reproducible from one command.
+
+## Phase 3 — Zero-shot verifier baseline 🖥️/⚡
+- [ ] Prompt + strict JSON output schema (label, rationale sentence ids, explanation)
+- [ ] Robust output parsing + failure counting
+- [ ] Compare 2–3 open base models zero-shot (e.g. Qwen / Llama / Gemma ~8B) on EN dev
+- [ ] Pick the base model by measurement, document why
+- [ ] Metrics: macro-F1, per-class F1, confusion matrix, parse-failure rate
+- [ ] Note published baselines for comparison (BioNLP 2026 small-LLM QLoRA study)
+
+**Done when:** "Base" row of the main results table exists.
+
+## Phase 4 — Turkish data 🖥️
+- [ ] Translate claims with an open LLM: all test claims + ~25% of train claims
+- [ ] Manual QA on ~100 samples; check hedging is preserved ("may reduce" ≠ "reduces")
+- [ ] TR test set: TR claim → EN evidence
+- [ ] Translate-test baseline: TR claim → EN → EN model (measure accuracy + added latency)
+
+**Done when:** TR test set is frozen and the translate-test row exists.
+
+## Phase 5 — SFT (QLoRA) ⚡
+- [ ] SFT data builder: claim + evidence → JSON (label + rationale ids + short explanation)
+- [ ] Train with PEFT/TRL, QLoRA, fixed seeds, configs in YAML
+- [ ] Run A: EN-only SFT
+- [ ] Run B: EN + 25% TR SFT
+- [ ] Eval both on EN and TR test; check EN does not regress
+- [ ] OOD: train SciFact → test HealthVer and vice versa
+
+**Done when:** ablation table rows A and B exist, adapters saved.
+
+## Phase 6 — DPO ⚡
+- [ ] Preference pairs: chosen = gold label + gold-rationale explanation; rejected = model's own wrong predictions / unsupported explanations
+- [ ] Train DPO on top of best SFT adapter
+- [ ] Eval: label F1, rationale F1, NEI behaviour
+
+**Done when:** "SFT+DPO" row exists; final model chosen.
+
+## Phase 7 — Multi-agent pipeline 🖥️
+- [ ] Claim decomposition (answer → atomic claims)
+- [ ] LangGraph graph: decompose → retrieve → select rationales → verify per document → aggregate → conflict detection → calibrate → route
+- [ ] Conflict detection: strong SUPPORTS and REFUTES among top sources → `CONFLICTING`
+- [ ] Consensus: agreement across per-document verdicts / N samples
+- [ ] Human-review queue (SQLite) for low-confidence outputs
+- [ ] End-to-end (open-domain) eval: retrieval + verification together
+
+**Done when:** one call returns a per-claim structured report.
+
+## Phase 8 — Calibration & abstention 🖥️
+- [ ] Confidence features: verdict probability, agreement, retrieval score
+- [ ] Calibrator: temperature scaling / isotonic, fit on dev only
+- [ ] ECE + reliability diagram
+- [ ] Selective prediction curve (coverage vs accuracy), threshold chosen on dev
+
+**Done when:** "accuracy at X% coverage" is reported and the threshold is in config.
+
+## Phase 9 — Serving & latency ⚡
+- [ ] Merge LoRA, serve with vLLM (OpenAI-compatible server)
+- [ ] Quantize (AWQ 4-bit); compare fp16 vs AWQ: quality, P50/P95, throughput
+- [ ] Load test script with fixed concurrency levels
+- [ ] Latency budget breakdown per pipeline stage
+
+**Done when:** latency table exists with hardware noted.
+
+## Phase 10 — API & demo 🖥️
+- [ ] FastAPI `POST /verify` (claim or full answer), optional SSE progress stream
+- [ ] Reuse input guardrails (PII masking, injection blocking) from the retail project
+- [ ] Minimal Gradio demo (EN default, TR examples)
+- [ ] Docker compose: API + vLLM
+
+**Done when:** demo GIF recorded.
+
+## Phase 11 — Documentation
+- [ ] README: problem, demo, architecture (Mermaid), the three results tables, design decisions
+- [ ] Intended use / not a medical device; short risk table
+- [ ] Model card + data card (sources, licenses, translation process)
+- [ ] Limitations and future work
+
+---
+
+## Main results tables (targets)
+
+1. **Verification:** Base · EN-only SFT · Translate-test · EN+TR SFT · EN+TR SFT+DPO — EN F1, TR F1, rationale F1
+2. **Retrieval:** BM25 · dense · hybrid · hybrid+rerank — R@k, P@k, nDCG@10
+3. **Serving:** fp16 · AWQ — quality, P50/P95, throughput
+4. **Calibration:** ECE before/after, accuracy at fixed coverage
+
+## Key decisions (log)
+
+| Decision | Why |
+|---|---|
+| Claim verification over drug-label QA / trial matching | Public labeled benchmarks (HealthVer, SciFact) → credible metrics; contradiction + abstention are native to the task |
+| HealthVer as main verification set | 14K pairs, official splits, hard NEI (inconclusive evidence) |
+| SciFact for retrieval + rationale eval | Gold evidence sentences; SciFact-Open for large-corpus retrieval |
+| General multilingual base model, not a Turkish-specific one | Turkish-specific models mostly don't beat general ones at similar size (CETVEL, EACL 2026) |
+| Mixed EN+TR SFT, with EN-only and translate-test as baselines | Translate-train beats zero-shot transfer; a small multilingual share is enough |
+| Open-weight model for translation and data generation | Avoids ToS limits on training with proprietary model outputs |
+| LangGraph | Breadth beyond Google ADK (used in the retail project); explicitly named in target roles |
+| Single-turn API, not a chatbot | The product is the verification report; easier to evaluate |
+
+## Repository structure
+
+```
+.
+├── src/claimlens/
+│   ├── data/          # loaders, schema, translation
+│   ├── retrieval/     # bm25, dense, hybrid, rerank, rationale selection
+│   ├── verifier/      # prompts, parsing, model clients
+│   ├── training/      # sft, dpo data builders + trainers
+│   ├── pipeline/      # LangGraph graph, aggregation, conflict, calibration
+│   ├── serving/       # vLLM client, load tests
+│   └── api/           # FastAPI app
+├── configs/           # one YAML per experiment
+├── scripts/           # CLI entry points
+├── evals/             # metric code + eval runners
+├── reports/           # generated tables and plots
+├── notebooks/         # GPU training notebooks (Colab/RunPod)
+├── tests/
+└── .github/workflows/
+```
