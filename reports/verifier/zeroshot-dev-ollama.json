@@ -1,0 +1,83 @@
+{
+  "healthver/dev": {
+    "n": 20,
+    "SUPPORTS_precision": 1.0,
+    "SUPPORTS_recall": 0.45454545454545453,
+    "SUPPORTS_f1": 0.625,
+    "REFUTES_precision": 0.0,
+    "REFUTES_recall": 0.0,
+    "REFUTES_f1": 0.0,
+    "NEI_precision": 0.5384615384615384,
+    "NEI_recall": 0.875,
+    "NEI_f1": 0.6666666666666667,
+    "macro_f1": 0.4305555555555556,
+    "accuracy": 0.6,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 5,
+        "REFUTES": 1,
+        "NEI": 5
+      },
+      "REFUTES": {
+        "SUPPORTS": 0,
+        "REFUTES": 0,
+        "NEI": 1
+      },
+      "NEI": {
+        "SUPPORTS": 0,
+        "REFUTES": 1,
+        "NEI": 7
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 4.892199029149924,
+    "latency_p50_s": 4.8830241249997925,
+    "latency_p95_s": 5.698193374999391
+  },
+  "scifact/test": {
+    "n": 20,
+    "SUPPORTS_precision": 0.7272727272727273,
+    "SUPPORTS_recall": 1.0,
+    "SUPPORTS_f1": 0.8421052631578948,
+    "REFUTES_precision": 0.6,
+    "REFUTES_recall": 0.5,
+    "REFUTES_f1": 0.5454545454545454,
+    "NEI_precision": 0.75,
+    "NEI_recall": 0.5,
+    "NEI_f1": 0.6,
+    "macro_f1": 0.6625199362041467,
+    "accuracy": 0.7,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 8,
+        "REFUTES": 0,
+        "NEI": 0
+      },
+      "REFUTES": {
+        "SUPPORTS": 2,
+        "REFUTES": 3,
+        "NEI": 1
+      },
+      "NEI": {
+        "SUPPORTS": 1,
+        "REFUTES": 2,
+        "NEI": 3
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 6.591558608299602,
+    "latency_p50_s": 6.674433374999353,
+    "latency_p95_s": 8.139299124999525,
+    "rationale": {
+      "precision": 0.42857142857142855,
+      "recall": 0.8076923076923077,
+      "f1": 0.5599999999999999,
+      "hit_rate": 0.9285714285714286,
+      "full_recall_rate": 0.7142857142857143
+    }
+  }
+}

@@ -1,0 +1,19 @@
+# Zero-shot verifier, local development run against Ollama.
+# Small `limit` on purpose: this is for debugging prompt and parser on the laptop.
+# Full evaluations run on Kaggle with vLLM (same code, different base_url).
+run_name: zeroshot-dev-ollama
+
+model:
+  base_url: http://localhost:11434/v1
+  model: qwen3.5:4b
+  api_key: ollama
+  temperature: 0.0
+  max_tokens: 512
+  response_format: json_schema
+  extra_body: {reasoning_effort: none}
+  concurrency: 1
+  timeout_s: 300
+
+datasets:
+  - {name: healthver, split: dev, limit: 20}
+  - {name: scifact, split: test, limit: 20}

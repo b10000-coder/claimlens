@@ -39,8 +39,8 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 **Done when:** retrieval table is in `reports/` and reproducible from one command.
 
 ## Phase 3 — Zero-shot verifier baseline 🖥️/⚡
-- [ ] Prompt + strict JSON output schema (label, rationale sentence ids, explanation)
-- [ ] Robust output parsing + failure counting
+- [x] Prompt + strict JSON output schema (label, rationale sentence ids, explanation)
+- [x] Robust output parsing + failure counting
 - [ ] Compare 2–3 open base models zero-shot (e.g. Qwen / Llama / Gemma ~8B) on EN dev
 - [ ] Pick the base model by measurement, document why
 - [ ] Metrics: macro-F1, per-class F1, confusion matrix, parse-failure rate
