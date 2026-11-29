@@ -9,12 +9,18 @@ ks: [1, 3, 5, 10, 20, 50]
 depth: 100  # documents retrieved per query
 
 retrievers:
-  bm25:
+  bm25: &bm25
     k1: 1.5
     b: 0.75
     stem: true
-  dense:
+  dense: &dense
     model_name: BAAI/bge-m3
     device: auto
     batch_size: 16
     max_seq_length: 512
+  hybrid:
+    rrf_k: 60
+    candidate_depth: 100
+    components:
+      bm25: *bm25
+      dense: *dense
