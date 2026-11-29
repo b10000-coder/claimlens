@@ -26,8 +26,8 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 **Done when:** one command produces cached, validated JSONL for every split.
 
 ## Phase 2 — Retrieval 🖥️ (⚡ optional for embedding the large corpus)
-- [ ] `configs/` with one YAML per experiment (first: retrieval)
-- [ ] BM25 baseline (`bm25s`)
+- [x] `configs/` with one YAML per experiment (first: retrieval)
+- [x] BM25 baseline (`bm25s`)
 - [ ] Dense: `bge-m3` (multilingual → supports TR queries later)
 - [ ] Hybrid: Reciprocal Rank Fusion
 - [ ] Reranker: `bge-reranker-v2-m3`

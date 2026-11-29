@@ -27,6 +27,9 @@ def main(
     corpus = scifact.load_corpus(raw_dir / "scifact")
     sf_examples = scifact.load_examples(raw_dir / "scifact", corpus, dev_ratio, seed)
     sf_queries = scifact.load_retrieval_queries(raw_dir / "scifact", dev_ratio, seed)
+    sf_queries_beir = scifact.load_retrieval_queries(
+        raw_dir / "scifact", dev_ratio, seed, relevance="beir"
+    )
     hv_examples = healthver.load_examples(raw_dir / "healthver")
 
     n = write_jsonl(out_dir / "scifact" / "corpus.jsonl", corpus.values())
@@ -35,6 +38,7 @@ def main(
     for split in ("train", "dev", "test"):
         n = write_jsonl(out_dir / "scifact" / f"{split}.jsonl", sf_examples[split])
         q = write_jsonl(out_dir / "scifact" / f"queries_{split}.jsonl", sf_queries[split])
+        write_jsonl(out_dir / "scifact" / f"queries_beir_{split}.jsonl", sf_queries_beir[split])
         h = write_jsonl(out_dir / "healthver" / f"{split}.jsonl", hv_examples[split])
         console.print(f"{split}: scifact {n} examples / {q} queries, healthver {h} examples")
 

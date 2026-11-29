@@ -1,0 +1,15 @@
+# Retrieval evaluation on SciFact.
+# Splits: tune on train/dev (no retriever is trained on them), report on test.
+# Query sets:
+#   evidence: claims with gold evidence, relevant = evidence docs (what the pipeline needs)
+#   beir:     all claims, relevant = evidence + cited docs (comparable to BEIR SciFact)
+splits: [test]
+query_sets: [evidence, beir]
+ks: [1, 3, 5, 10, 20, 50]
+depth: 100  # documents retrieved per query
+
+retrievers:
+  bm25:
+    k1: 1.5
+    b: 0.75
+    stem: true

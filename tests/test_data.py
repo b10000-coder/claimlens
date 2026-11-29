@@ -132,3 +132,9 @@ def test_schema_rejects_invalid(overrides):
 
 def test_schema_allows_unknown_rationales():
     assert _example(rationale_ids=None).rationale_ids is None
+
+
+def test_scifact_beir_queries_include_cited_docs_and_nei_claims(scifact_dir):
+    queries = scifact.load_retrieval_queries(scifact_dir, dev_ratio=0.0, relevance="beir")
+    by_id = {q.claim_id: q.relevant_doc_ids for q in queries["train"]}
+    assert by_id == {"10": ["1", "3"], "11": ["2"]}

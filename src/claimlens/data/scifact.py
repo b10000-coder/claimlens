@@ -10,6 +10,7 @@ import json
 import random
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Literal
 
 from claimlens.data.schema import Document, Label, RetrievalQuery, Split, VerificationExample
 
@@ -102,9 +103,25 @@ def load_examples(
 
 
 def load_retrieval_queries(
-    raw_dir: Path, dev_ratio: float = 0.1, seed: int = 42
+    raw_dir: Path,
+    dev_ratio: float = 0.1,
+    seed: int = 42,
+    relevance: Literal["evidence", "beir"] = "evidence",
 ) -> dict[Split, list[RetrievalQuery]]:
-    """Claims with at least one evidence doc. NEI-only claims have no relevant docs."""
+    """Claims with their relevant documents.
+
+    relevance="evidence": only docs with gold rationales; NEI-only claims are dropped.
+        This is what the verification pipeline needs.
+    relevance="beir": evidence docs + cited docs, all claims kept.
+        Matches the BEIR SciFact test set, for comparison with published numbers.
+    """
+
+    def relevant(claim: dict) -> list[str]:
+        docs = set(claim.get("evidence", {}))
+        if relevance == "beir":
+            docs |= {str(d) for d in claim.get("cited_doc_ids", [])}
+        return sorted(docs)
+
     splits = _split_claims(raw_dir, dev_ratio, seed)
     return {
         split: [
@@ -112,10 +129,10 @@ def load_retrieval_queries(
                 claim_id=str(c["id"]),
                 claim=c["claim"],
                 split=split,
-                relevant_doc_ids=sorted(c["evidence"]),
+                relevant_doc_ids=relevant(c),
             )
             for c in claims
-            if c.get("evidence")
+            if relevant(c)
         ]
         for split, claims in splits.items()
     }
