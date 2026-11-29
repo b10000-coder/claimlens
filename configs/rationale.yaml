@@ -1,0 +1,20 @@
+# Sentence-level rationale selection on SciFact, given the gold document.
+# Only SUPPORTS / REFUTES examples have gold rationale sentences.
+split: test
+ks: [1, 2, 3, 5]
+
+scorers:
+  bm25:
+    k1: 1.5
+    b: 0.75
+    stem: true
+  dense:
+    model_name: BAAI/bge-m3
+    device: auto
+    batch_size: 32
+    max_seq_length: 256
+  cross_encoder:
+    model_name: BAAI/bge-reranker-v2-m3
+    device: auto
+    batch_size: 16
+    max_length: 256

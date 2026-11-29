@@ -31,9 +31,9 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 - [x] Dense: `bge-m3` (multilingual → supports TR queries later)
 - [x] Hybrid: Reciprocal Rank Fusion
 - [x] Reranker: `bge-reranker-v2-m3`
-- [ ] Hierarchical step: abstract → sentence (rationale selection)
-- [ ] Eval on SciFact: Recall@k, Precision@k, nDCG@10, MRR (doc level); rationale sentence P/R/F1
-- [ ] Results table: BM25 / dense / hybrid / hybrid+rerank
+- [x] Hierarchical step: abstract → sentence (rationale selection)
+- [x] Eval on SciFact: Recall@k, Precision@k, nDCG@10, MRR (doc level); rationale sentence P/R/F1
+- [x] Results table: BM25 / dense / hybrid / hybrid+rerank
 - [ ] (Later) scale corpus to SciFact-Open (500K abstracts)
 
 **Done when:** retrieval table is in `reports/` and reproducible from one command.
@@ -135,6 +135,8 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 | LangGraph | Breadth beyond Google ADK (used in the retail project); explicitly named in target roles |
 | Single-turn API, not a chatbot | The product is the verification report; easier to evaluate |
 | Keep official HealthVer splits | Claim-disjoint (1/230 test claims in train) but topic-overlapping (100% of test topics in train); kept for comparability with published results, true generalization measured by cross-dataset eval |
+| Hybrid (BM25 + bge-m3, RRF) + cross-encoder rerank as retrieval default | Each component beats the previous on every metric (SciFact test nDCG@10 0.838 → 0.867 → 0.899, recall@1 0.712 → 0.800) |
+| Verifier sees the full abstract; sentence scorers only for highlighting and as baseline | Abstracts are short (~10 sentences); best top-3 selection still loses all evidence in 9% of cases |
 
 ## Repository structure
 
