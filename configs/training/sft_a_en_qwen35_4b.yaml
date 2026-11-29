@@ -1,0 +1,45 @@
+# Run A: English-only SFT of Qwen3.5-4B on HealthVer + SciFact train (1 epoch).
+# Baseline for the multilingual run (Run B, EN + TR).
+run_name: sft-a-en-qwen35_4b
+seed: 42
+
+model:
+  name: Qwen/Qwen3.5-4B
+  max_seq_length: 1024
+  # Unsloth advises against QLoRA (4-bit) for Qwen3.5; on T4 it trains in fp32.
+  load_in_4bit: false
+  load_in_16bit: true
+
+# Must match inference (vLLM: chat_template_kwargs.enable_thinking=false).
+chat_kwargs: {enable_thinking: false}
+
+lora:
+  r: 16
+  lora_alpha: 16
+  lora_dropout: 0.0
+  bias: none
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+data:
+  train:
+    - {name: healthver, split: train}
+    - {name: scifact, split: train}
+  max_samples: null  # all
+  max_length: 1024
+
+train:
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 8  # effective batch 16
+  learning_rate: 2.0e-4
+  warmup_steps: 25
+  num_train_epochs: 1
+  lr_scheduler_type: linear
+  optim: adamw_8bit
+
+eval_samples:
+  - {name: healthver, split: dev, n: 4}
+  - {name: scifact, split: dev, n: 4}
+
+save_adapter: true
+# Outside /kaggle/working (20 GB limit, saved as notebook output); ~9 GB.
+merge_to: /tmp/sft-a-en-qwen35_4b-merged

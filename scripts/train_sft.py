@@ -176,8 +176,15 @@ def main(
     print(json.dumps({k: v for k, v in report.items() if k not in ("losses",)}, indent=2))
 
     if cfg.get("save_adapter"):
-        model.save_pretrained(out_dir / run / "adapter")
-        tok.save_pretrained(out_dir / run / "adapter")
+        adapter_dir = out_dir / run / "adapter"
+        model.save_pretrained(adapter_dir)
+        tok.save_pretrained(adapter_dir)
+        print(f"adapter saved to {adapter_dir}")
+
+    if cfg.get("merge_to"):
+        # LoRA weights folded into the base model, saved in 16-bit for vLLM.
+        model.save_pretrained_merged(cfg["merge_to"], tokenizer, save_method="merged_16bit")
+        print(f"merged model saved to {cfg['merge_to']}")
 
 
 if __name__ == "__main__":
