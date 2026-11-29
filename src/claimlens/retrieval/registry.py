@@ -11,4 +11,8 @@ def build_retriever(name: str, params: dict[str, Any] | None = None) -> Retrieve
         from claimlens.retrieval.bm25 import BM25Retriever
 
         return BM25Retriever(**params)
+    if name == "dense":
+        from claimlens.retrieval.dense import DenseRetriever
+
+        return DenseRetriever(**params)
     raise ValueError(f"unknown retriever: {name}")
