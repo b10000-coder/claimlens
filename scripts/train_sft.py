@@ -149,7 +149,8 @@ def main(
     report = {
         "run": run,
         "model": m["name"],
-        "dtype": "bf16" if bf16 else "fp16",
+        "model_dtype": str(getattr(model, "dtype", "unknown")),
+        "amp": "bf16" if bf16 else "fp16",
         "load_in_4bit": m.get("load_in_4bit", False),
         "gpu": torch.cuda.get_device_name(0),
         "train_rows": len(rows),

@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from claimlens.verifier.prompt import VERDICT_SCHEMA
+from claimlens.verifier.prompt import PromptVariant, verdict_schema
 
 
 class LLMClient:
@@ -25,6 +25,7 @@ class LLMClient:
         extra_body: dict[str, Any] | None = None,
         concurrency: int = 4,
         timeout_s: float = 120.0,
+        prompt_variant: PromptVariant = "zeroshot",
     ) -> None:
         self.base_url = base_url
         self.api_key = api_key
@@ -34,14 +35,16 @@ class LLMClient:
         self.max_tokens = max_tokens
         self.extra_body = extra_body or {}
         self.concurrency = concurrency
-        self.response_format = self._response_format(response_format)
+        self.prompt_variant = prompt_variant
+        self.response_format = self._response_format(response_format, prompt_variant)
 
     @staticmethod
-    def _response_format(kind: str | None) -> dict | None:
+    def _response_format(kind: str | None, variant: PromptVariant) -> dict | None:
         if kind == "json_schema":
+            schema = verdict_schema(variant)
             return {
                 "type": "json_schema",
-                "json_schema": {"name": "verdict", "schema": VERDICT_SCHEMA, "strict": True},
+                "json_schema": {"name": "verdict", "schema": schema, "strict": True},
             }
         if kind == "json_object":
             return {"type": "json_object"}

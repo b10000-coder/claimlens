@@ -62,7 +62,8 @@ def generate(client: LLMClient, examples: list[VerificationExample], store: RawS
         print(f"\r  generated {done}/{len(todo)}", end="" if done < len(todo) else "\n", flush=True)
 
     if todo:
-        batch = [build_messages(ex.claim, ex.evidence) for ex in todo]
+        variant = getattr(client, "prompt_variant", "zeroshot")
+        batch = [build_messages(ex.claim, ex.evidence, variant) for ex in todo]
         asyncio.run(client.complete_many(batch, on_result))
     return len(todo)
 

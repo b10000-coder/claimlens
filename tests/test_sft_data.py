@@ -46,7 +46,7 @@ class FakeTokenizer:
 
 def test_target_json_key_order_and_roundtrip():
     out = target_json(_ex(Label.SUPPORTS, rationale=[1]))
-    assert list(json.loads(out)) == ["rationale", "explanation", "label"]
+    assert list(json.loads(out)) == ["rationale", "label"]
     v = parse_verdict(out, n_sentences=2)
     assert (v.label, v.rationale_ids, v.status) == (Label.SUPPORTS, [1], "ok")
 

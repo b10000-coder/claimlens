@@ -13,12 +13,7 @@ from typing import Any
 from claimlens.data.schema import Label, VerificationExample
 from claimlens.verifier.prompt import build_messages
 
-# Placeholder explanations until teacher-generated ones exist (Phase 5 data builder).
-TEMPLATE_EXPLANATIONS = {
-    Label.SUPPORTS: "The evidence supports the claim.",
-    Label.REFUTES: "The evidence contradicts the claim.",
-    Label.NEI: "The evidence does not clearly support or refute the claim.",
-}
+PROMPT_VARIANT = "sft"  # rationale + label; see claimlens.verifier.prompt
 
 
 def target_rationale(ex: VerificationExample) -> list[int]:
@@ -30,14 +25,8 @@ def target_rationale(ex: VerificationExample) -> list[int]:
 
 
 def target_json(ex: VerificationExample) -> str:
-    """Answer in the exact key order of the inference schema."""
-    return json.dumps(
-        {
-            "rationale": target_rationale(ex),
-            "explanation": TEMPLATE_EXPLANATIONS[ex.label],
-            "label": ex.label.value,
-        }
-    )
+    """Answer in the exact key order of the `sft` inference schema."""
+    return json.dumps({"rationale": target_rationale(ex), "label": ex.label.value})
 
 
 def mix_examples(
@@ -57,7 +46,7 @@ def prompt_and_completion(
     The completion is taken as the suffix of the full conversation after the
     generation prompt, so it ends with the template's own end-of-turn tokens.
     """
-    messages = build_messages(ex.claim, ex.evidence)
+    messages = build_messages(ex.claim, ex.evidence, PROMPT_VARIANT)
     answer = target_json(ex)
     prompt = tokenizer.apply_chat_template(
         messages, tokenize=False, add_generation_prompt=True, **chat_kwargs

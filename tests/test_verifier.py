@@ -4,7 +4,7 @@ from claimlens.data.schema import Label, VerificationExample
 from claimlens.verifier.evaluate import RawStore, generate, load_examples, score
 from claimlens.verifier.metrics import classification_metrics
 from claimlens.verifier.parse import normalize_label, parse_verdict
-from claimlens.verifier.prompt import build_messages, format_evidence
+from claimlens.verifier.prompt import build_messages, format_evidence, verdict_schema
 
 
 # -- prompt ------------------------------------------------------------------
@@ -14,6 +14,23 @@ def test_prompt_numbers_sentences():
     assert msgs[0]["role"] == "system"
     assert "Claim: claim x" in msgs[1]["content"]
     assert "[0] s0" in msgs[1]["content"]
+
+
+def test_prompt_variants_and_schemas():
+    zs = build_messages("c", ["s"], "zeroshot")[1]["content"]
+    sft = build_messages("c", ["s"], "sft")[1]["content"]
+    assert '"explanation"' in zs
+    assert '"explanation"' not in sft
+    assert list(verdict_schema("zeroshot")["properties"]) == ["rationale", "explanation", "label"]
+    assert list(verdict_schema("sft")["properties"]) == ["rationale", "label"]
+    assert verdict_schema("sft")["required"] == ["rationale", "label"]
+    with pytest.raises(ValueError):
+        build_messages("c", ["s"], "nope")
+
+
+def test_parse_sft_output_without_explanation():
+    v = parse_verdict('{"rationale": [1], "label": "REFUTES"}', 2)
+    assert (v.label, v.rationale_ids, v.status, v.explanation) == (Label.REFUTES, [1], "ok", "")
 
 
 # -- parser ------------------------------------------------------------------
