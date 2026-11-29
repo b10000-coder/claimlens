@@ -1,0 +1,19 @@
+# Zero-shot model selection run on Kaggle (T4) with vLLM.
+# Selection uses dev splits only; test splits are reserved for final reporting.
+run_name: zeroshot-qwen35_4b
+
+model:
+  base_url: http://localhost:8000/v1
+  model: Qwen/Qwen3.5-4B
+  api_key: not-needed
+  temperature: 0.0
+  max_tokens: 512
+  response_format: json_schema
+  # Disables thinking for chat templates that support it; ignored by others.
+  extra_body: {chat_template_kwargs: {enable_thinking: false}}
+  concurrency: 32
+  timeout_s: 600
+
+datasets:
+  - {name: healthver, split: dev}
+  - {name: scifact, split: dev}
