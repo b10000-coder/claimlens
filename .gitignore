@@ -1,0 +1,21 @@
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# data & artifacts (root only)
+/data/
+/outputs/
+*.safetensors
+*.bin
+
+# secrets
+.env
+
+# notebooks
+.ipynb_checkpoints/
+
+# os
+.DS_Store
