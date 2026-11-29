@@ -1,0 +1,120 @@
+{
+  "run": "smoke-qwen35_4b",
+  "model": "Qwen/Qwen3.5-4B",
+  "dtype": "fp16",
+  "load_in_4bit": false,
+  "gpu": "Tesla T4",
+  "train_rows": 399,
+  "skipped_too_long": 1,
+  "median_tokens": 250,
+  "steps": 40,
+  "loss_first": 0.7395139098167419,
+  "loss_last": 0.02635759301483631,
+  "loss_has_nan": false,
+  "losses": [
+    0.7545443177223206,
+    0.7542828321456909,
+    0.7363284230232239,
+    0.7315244078636169,
+    0.7208895683288574,
+    0.8097298741340637,
+    0.7861905694007874,
+    0.7881847620010376,
+    0.7855469584465027,
+    0.7529019117355347,
+    0.6991000175476074,
+    0.29332947731018066,
+    0.19777587056159973,
+    0.09255476295948029,
+    0.10666365921497345,
+    0.0801570788025856,
+    0.03235778585076332,
+    0.06307882070541382,
+    0.03151337057352066,
+    0.09224383533000946,
+    0.03722742572426796,
+    0.027958828955888748,
+    0.045887455344200134,
+    0.03541269898414612,
+    0.0402362123131752,
+    0.02906958945095539,
+    0.031813159584999084,
+    0.04452666640281677,
+    0.044609736651182175,
+    0.05621384084224701,
+    0.047133319079875946,
+    0.0213492289185524,
+    0.043618083000183105,
+    0.028613915666937828,
+    0.03954187035560608,
+    0.030911695212125778,
+    0.03289340063929558,
+    0.029965966939926147,
+    0.012475496158003807,
+    0.025541406124830246
+  ],
+  "runtime_s": 269.7795,
+  "steady_samples_per_s": 1.4275489658911535,
+  "est_hours_per_epoch_full_data": 2.220978496227149,
+  "full_data_rows": 11414,
+  "peak_gpu_mem_gb": 10.45014528,
+  "generation_samples": [
+    {
+      "example_id": "healthver-dev-7220",
+      "gold": "SUPPORTS",
+      "pred": "SUPPORTS",
+      "status": "ok",
+      "raw": "{\"rationale\": [0], \"explanation\": \"The evidence supports the claim.\", \"label\": \"SUPPORTS\"}\n"
+    },
+    {
+      "example_id": "healthver-dev-14060",
+      "gold": "NEI",
+      "pred": "NEI",
+      "status": "ok",
+      "raw": "{\"rationale\": [], \"explanation\": \"The evidence does not clearly support or refute the claim.\", \"label\": \"NEI\"}\n"
+    },
+    {
+      "example_id": "healthver-dev-9402",
+      "gold": "SUPPORTS",
+      "pred": "SUPPORTS",
+      "status": "ok",
+      "raw": "{\"rationale\": [0], \"explanation\": \"The evidence supports the claim.\", \"label\": \"SUPPORTS\"}\n"
+    },
+    {
+      "example_id": "healthver-dev-1607",
+      "gold": "SUPPORTS",
+      "pred": "NEI",
+      "status": "ok",
+      "raw": "{\"rationale\": [], \"explanation\": \"The evidence does not clearly support or refute the claim.\", \"label\": \"NEI\"}\n"
+    },
+    {
+      "example_id": "scifact-dev-35-11705328",
+      "gold": "NEI",
+      "pred": "NEI",
+      "status": "ok",
+      "raw": "{\"rationale\": [], \"explanation\": \"The evidence does not clearly support or refute the claim.\", \"label\": \"NEI\"}\n"
+    },
+    {
+      "example_id": "scifact-dev-304-14797520",
+      "gold": "NEI",
+      "pred": "SUPPORTS",
+      "status": "ok",
+      "raw": "{\"rationale\": [2], \"explanation\": \"The evidence supports the claim.\", \"label\": \"SUPPORTS\"}\n"
+    },
+    {
+      "example_id": "scifact-dev-1297-9167230",
+      "gold": "SUPPORTS",
+      "pred": "SUPPORTS",
+      "status": "ok",
+      "raw": "{\"rationale\": [5], \"explanation\": \"The evidence supports the claim.\", \"label\": \"SUPPORTS\"}\n"
+    },
+    {
+      "example_id": "scifact-dev-1407-29863668",
+      "gold": "NEI",
+      "pred": "SUPPORTS",
+      "status": "ok",
+      "raw": "{\"rationale\": [5], \"explanation\": \"The evidence supports the claim.\", \"label\": \"SUPPORTS\"}\n"
+    }
+  ],
+  "generation_parse_ok": 1.0
+}

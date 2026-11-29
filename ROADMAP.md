@@ -42,7 +42,7 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 - [x] Prompt + strict JSON output schema (label, rationale sentence ids, explanation)
 - [x] Robust output parsing + failure counting
 - [x] Compare 2–3 open base models zero-shot (e.g. Qwen / Llama / Gemma ~8B) on EN dev
-- [ ] Pick the base model by measurement, document why
+- [x] Pick the base model by measurement, document why
 - [x] Metrics: macro-F1, per-class F1, confusion matrix, parse-failure rate
 - [ ] Note published baselines for comparison (BioNLP 2026 small-LLM QLoRA study)
 
@@ -56,9 +56,10 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 
 **Done when:** TR test set is frozen and the translate-test row exists.
 
-## Phase 5 — SFT (QLoRA) ⚡
+## Phase 5 — SFT (LoRA) ⚡
 - [ ] SFT data builder: claim + evidence → JSON (label + rationale ids + short explanation)
-- [ ] Train with PEFT/TRL, QLoRA, fixed seeds, configs in YAML
+- [ ] Train with Unsloth + PEFT, 16-bit LoRA (Qwen3.5), fixed seeds, configs in YAML
+- [ ] Ablation: QLoRA on Phi-4-mini
 - [ ] Run A: EN-only SFT
 - [ ] Run B: EN + 25% TR SFT
 - [ ] Eval both on EN and TR test; check EN does not regress
@@ -139,6 +140,8 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 | Verifier sees the full abstract; sentence scorers only for highlighting and as baseline | Abstracts are short (~10 sentences); best top-3 selection still loses all evidence in 9% of cases |
 | Base model candidate: Qwen3.5-4B (pending QLoRA check on T4); fallback Phi-4-mini | Zero-shot HealthVer dev macro-F1 0.621 vs 0.511, REFUTES F1 0.567 vs 0.263; Gemma 4 E4B does not start on T4 (Triton kernel needs 96 KB shared memory, T4 has 64 KB) |
 | Model selection on dev splits only | Test splits reserved for final reporting; SciFact dev (95) differences under ~2 points treated as noise (run-to-run variance) |
+| Base model: Qwen3.5-4B, 16-bit LoRA (fp32 compute on T4) | Best zero-shot model; smoke test on T4: loss 0.74 → 0.03, no NaN, 10.5 GB peak, ~2.2 h per epoch on full data. Unsloth advises against QLoRA for Qwen3.5 and switches it to fp32 because fp16 is unstable |
+| Phi-4-mini kept as QLoRA ablation | Trains on T4 in 3.7 GB, ~1.4 h per epoch; lets the report compare 16-bit LoRA vs QLoRA |
 
 ## Repository structure
 
