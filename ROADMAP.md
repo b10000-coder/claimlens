@@ -16,12 +16,12 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 **Done when:** `uv run pytest` and `uv run ruff check` pass in CI.
 
 ## Phase 1 — Data 🖥️
-- [ ] Loaders: SciFact (claims + corpus), HealthVer (official splits)
-- [ ] Unified schema (pydantic): `Claim`, `Document`, `Evidence`, `Label ∈ {SUPPORTS, REFUTES, NEI}`
-- [ ] Label mapping (SciFact SUPPORT/CONTRADICT, HealthVer Supports/Refutes/Neutral → unified)
-- [ ] Splits: SciFact test labels are not public → use SciFact dev as test, carve dev from train
-- [ ] Dataset stats report (label distribution, lengths) → `reports/data_stats.md`
-- [ ] Unit tests for loaders and mapping
+- [x] Loaders: SciFact (claims + corpus), HealthVer (official splits)
+- [x] Unified schema (pydantic): `Claim`, `Document`, `Evidence`, `Label ∈ {SUPPORTS, REFUTES, NEI}`
+- [x] Label mapping (SciFact SUPPORT/CONTRADICT, HealthVer Supports/Refutes/Neutral → unified)
+- [x] Splits: SciFact test labels are not public → use SciFact dev as test, carve dev from train
+- [x] Dataset stats report (label distribution, lengths) → `reports/data_stats.md`
+- [x] Unit tests for loaders and mapping
 
 **Done when:** one command produces cached, validated JSONL for every split.
 
@@ -134,6 +134,7 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 | Open-weight model for translation and data generation | Avoids ToS limits on training with proprietary model outputs |
 | LangGraph | Breadth beyond Google ADK (used in the retail project); explicitly named in target roles |
 | Single-turn API, not a chatbot | The product is the verification report; easier to evaluate |
+| Keep official HealthVer splits | Claim-disjoint (1/230 test claims in train) but topic-overlapping (100% of test topics in train); kept for comparability with published results, true generalization measured by cross-dataset eval |
 
 ## Repository structure
 
