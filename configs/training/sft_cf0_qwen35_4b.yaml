@@ -1,0 +1,41 @@
+# Cross-fitting model 0 for DPO data: same recipe as Run A, trained WITHOUT fold 0
+# (on fold 1), then used to label fold 0. Its mistakes there are genuine.
+run_name: sft-cf0-qwen35_4b
+seed: 42
+
+model:
+  name: Qwen/Qwen3.5-4B
+  max_seq_length: 1024
+  load_in_4bit: false
+  load_in_16bit: true
+
+chat_kwargs: {enable_thinking: false}
+
+lora:
+  r: 16
+  lora_alpha: 16
+  lora_dropout: 0.0
+  bias: none
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+data:
+  train:
+    - {name: healthver_f1, split: train}
+    - {name: scifact_f1, split: train}
+  max_samples: null
+  max_length: 1024
+
+train:
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 8
+  learning_rate: 2.0e-4
+  warmup_steps: 25
+  num_train_epochs: 1
+  lr_scheduler_type: linear
+  optim: adamw_8bit
+
+eval_samples:
+  - {name: healthver_f0, split: train, n: 2}
+
+save_adapter: false
+merge_to: /tmp/sft-cf0-merged
