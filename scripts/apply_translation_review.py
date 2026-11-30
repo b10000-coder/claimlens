@@ -42,7 +42,8 @@ def main(
         "| group | rows | meaning kept | corrected | share kept | 95% CI |",
         "|---|---|---|---|---|---|",
     ]
-    for reason in ("flagged", "random"):
+    groups = sorted({r["reason"] for r in rows})
+    for reason in groups:
         g = [r for r in rows if r["reason"] == reason and (r.get("ok") or "").strip()]
         k = sum(r["ok"].strip().lower() == "y" for r in g)
         lo, hi = wilson(k, len(g))
@@ -52,8 +53,9 @@ def main(
         )
     lines += [
         "",
-        "`random` rows are a uniform sample of translations the automatic checks did not flag,",
-        "so their share estimates the quality of the unreviewed remainder.",
+        "`flagged`: failed an automatic consistency check. `random`: uniform sample of",
+        "translations that passed the checks (estimates the quality of unreviewed ones).",
+        "`eval:*`: every remaining claim of the evaluation splits.",
         "",
     ]
     report_path.write_text("\n".join(lines))
