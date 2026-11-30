@@ -62,9 +62,18 @@ Paired bootstrap over claims ([`reports/verifier/run_b_significance.md`](reports
 
 A negative result, measured carefully: for this model, translating the claim is a better use of effort than translating training data.
 
-### 4. DPO (running)
+### 4. DPO: fewer risky approvals, but only slightly
 
-DPO on top of Run A, trained on the model family's **own held-out mistakes** (2,139 pairs; NEI → SUPPORTS is the largest group). Goal: fewer risky approvals without a significant drop in macro-F1.
+DPO on top of Run A, trained on held-out mistakes of the same recipe (2,139 pairs from cross-fitting; NEI → SUPPORTS is the largest group). The preference was learned and generalised (reward accuracy 0.48 → 0.86 on training pairs, 0.81 on held-out claims), but it moved few decisions:
+
+| HealthVer dev | Run A | DPO |
+|---|---|---|
+| macro-F1 | 0.863 | 0.858 (−0.5, CI [−1.4, +0.2]) |
+| NEI → SUPPORTS, English claims | 60 | 55 |
+| NEI → SUPPORTS, Turkish claims | 69 | 60 |
+| REFUTES recall | 0.849 | 0.818 |
+
+The model became more cautious, as intended, and paid for it with REFUTES cases drifting to NEI. A likely reason the effect is small: Run A had seen every training claim, so the pairs were not its *own* mistakes. The final model is chosen after calibration, where a confidence threshold controls the same trade-off explicitly.
 
 ## Engineering decisions worth reading
 

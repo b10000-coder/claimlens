@@ -68,9 +68,9 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 **Done when:** ablation table rows A and B exist, adapters saved.
 
 ## Phase 6 — DPO ⚡
-- [ ] Preference pairs: chosen = gold label + gold-rationale explanation; rejected = model's own wrong predictions / unsupported explanations
-- [ ] Train DPO on top of best SFT adapter
-- [ ] Eval: label F1, rationale F1, NEI behaviour
+- [x] Preference pairs by cross-fitting: chosen = gold answer, rejected = a held-out model's wrong answer (2,139 pairs, `reports/dpo_pairs.md`)
+- [x] Train DPO on top of Run A (own loss + RPO anchor, fresh LoRA, beta 0.1, 2 epochs; held-out pair reward accuracy 0.81)
+- [x] Eval: macro-F1 unchanged (HealthVer -0.5, CI [-1.4, +0.2]); NEI->SUPPORTS 60->55 (EN), 69->60 (TR); REFUTES recall -3.1. Final model chosen after calibration (Phase 8)
 
 **Done when:** "SFT+DPO" row exists; final model chosen.
 
@@ -149,6 +149,7 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 | SFT target without free-text explanation | The selected evidence sentences are a faithful explanation; generated text adds latency and can be unfaithful |
 | Significance: paired bootstrap over claims | HealthVer has ~8 evidence pairs per claim, so examples are not independent; resampling claims gives honest CIs (±2-4 points on HealthVer dev, ±6-9 on SciFact dev) |
 | Base model for DPO and the pipeline: Run A (EN-only SFT) | Run B (+25% TR) gave no significant gain in either language; Run A is simpler and transfers to TR with a small gap (-2.9 on HealthVer). TR input: direct (fast) or translate-test (+2.0, extra call) |
+| Final model chosen after calibration, not after DPO | DPO moved the model in the intended direction but only slightly (fewer NEI->SUPPORTS, at a cost in REFUTES recall). A calibrated confidence threshold controls the same risk trade-off explicitly; pick Run A vs DPO on the risk-coverage curve |
 
 ## Repository structure
 
