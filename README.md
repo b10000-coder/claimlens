@@ -83,8 +83,8 @@ Confidence comes from the token log-probs of the label (top-20 alternatives at i
 |---|---|---|
 | ECE, raw | 0.096 | 0.125 |
 | ECE, temperature scaling | 0.082 (T = 4.6) | 0.016 (T = 8.3) |
-| ECE, isotonic | **0.038** | 0.016 |
-| **AUROC, error detection** | **0.750** | 0.736 |
+| ECE, isotonic | 0.038 | **0.016** |
+| AUROC, error detection | 0.750 | 0.736 (difference not significant) |
 
 Routing the least confident verdicts to a human (English dev, Run A):
 
@@ -95,7 +95,7 @@ Routing the least confident verdicts to a human (English dev, Run A):
 | **80%** | **20%** | **0.923** | **34** |
 | 70% | 30% | 0.929 | 20 |
 
-- **Calibration and discrimination are different things.** DPO is better calibrated after temperature scaling, but its confidence separates right from wrong verdicts worse (at 80% coverage it keeps 40 risky approvals vs 34 for Run A). For a review queue, discrimination is what matters; calibration can be fixed afterwards, discrimination cannot.
+- **Calibration is not what decides a review queue.** DPO is better calibrated (isotonic ECE 0.016 vs 0.038), but calibration can be repaired afterwards with a monotone map. In separating right from wrong verdicts the two models are statistically indistinguishable (AUROC −0.013, 95% CI [−0.060, +0.029]; paired bootstrap over claims). At the operating point Run A is better: accuracy at 80% coverage 0.923 vs 0.908 (−1.1 points, CI [−2.5, −0.1], p = 0.03), and 34 vs 40 risky approvals kept ([`reports/calibration_significance.md`](reports/calibration_significance.md)).
 - **Final model: Run A + isotonic calibration**, operating at 80% coverage: one claim in five goes to a human, accuracy on the rest rises to 92.3% and risky approvals roughly halve. A single threshold, adjustable per deployment; DPO's whole training run moved the same error count from 60 to 55.
 - The English calibrator transfers to Turkish claims (ECE 0.109 → 0.009, AUROC 0.767), but the Turkish dev claims are translations of the English ones, so this is not an independent test.
 - Low-confidence verdicts are disproportionately SUPPORTS/REFUTES (empty-rationale NEI verdicts are the most confident), so the review queue is enriched in claims that need a decision.
