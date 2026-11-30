@@ -52,7 +52,7 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 - [x] Translate claims with an open LLM (TranslateGemma 12B, different family from the verifier): all dev + test claims + 25% of train claims
 - [x] QA: automatic consistency checks (hedges, numbers, length) + modality-preserving second pass; LLM review of every TR dev/test claim and of flagged/random train claims (`reports/translation_review*.md`)
 - [x] TR dev/test sets: TR claim → EN evidence (translations tracked in `resources/translations/`)
-- [ ] Translate-test baseline: TR claim → EN → EN model (measure accuracy + added latency)
+- [x] Translate-test baseline: TR claim → EN → EN model (HealthVer TR dev 0.855 vs 0.835 direct; +6.9 s/claim on M1, `reports/translate_test.md`)
 
 **Done when:** TR test set is frozen and the translate-test row exists.
 
@@ -61,8 +61,8 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 - [x] Train with Unsloth + PEFT, 16-bit LoRA (Qwen3.5), fixed seeds, configs in YAML
 - [ ] Ablation: QLoRA on Phi-4-mini
 - [x] Run A: EN-only SFT (dev macro-F1: HealthVer 0.621 → 0.863, SciFact 0.606 → 0.791)
-- [ ] Run B: EN + 25% TR SFT
-- [ ] Eval both on EN and TR test; check EN does not regress
+- [x] Run B: EN + 25% TR SFT: no significant effect on TR or EN; translate-test beats it on HealthVer TR (+3.7, p=0.03), see `reports/verifier/run_b_significance.md`
+- [x] Eval both on EN and TR dev (paired cluster bootstrap); EN does not regress significantly. Test sets stay untouched until the final model
 - [ ] OOD: train SciFact → test HealthVer and vice versa
 
 **Done when:** ablation table rows A and B exist, adapters saved.
@@ -147,6 +147,8 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 | All TR dev/test claims reviewed (LLM: Claude, a third model family) | Unflagged translations still had ~18% meaning errors (random sample), incl. negation flips; TR scores must reflect the model, not translation noise. TR train keeps ~15% noise (documented) |
 | TR train subset = 25% of train claims | Keeps Run A vs Run B a one-variable comparison at modest translation cost |
 | SFT target without free-text explanation | The selected evidence sentences are a faithful explanation; generated text adds latency and can be unfaithful |
+| Significance: paired bootstrap over claims | HealthVer has ~8 evidence pairs per claim, so examples are not independent; resampling claims gives honest CIs (±2-4 points on HealthVer dev, ±6-9 on SciFact dev) |
+| Base model for DPO and the pipeline: Run A (EN-only SFT) | Run B (+25% TR) gave no significant gain in either language; Run A is simpler and transfers to TR with a small gap (-2.9 on HealthVer). TR input: direct (fast) or translate-test (+2.0, extra call) |
 
 ## Repository structure
 
