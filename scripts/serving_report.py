@@ -61,7 +61,7 @@ def main(
             f"{acc['scifact/dev']['macro_f1']:.3f} | {mem.get('weights_gib', '–')} | "
             f"{mem.get('kv_cache_tokens', '–')} |"
         )
-    lines += ["", "Latency on 256 HealthVer dev requests (prompt ≈ 500 tokens, answer ≈ 30):", ""]
+    lines += ["", "Latency on 256 HealthVer dev requests (greedy, JSON output):", ""]
     lines += [
         "| variant | concurrency | P50 s | P95 s | P99 s | req/s |",
         "|---|---|---|---|---|---|",

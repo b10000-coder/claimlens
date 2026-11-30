@@ -1,0 +1,7 @@
+{
+  "scheme": "W8A8",
+  "architecture": "Qwen3_5ForConditionalGeneration",
+  "linear_layers": 347,
+  "ignored_by_shape": [],
+  "seconds": 46.9
+}

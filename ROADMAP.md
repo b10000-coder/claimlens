@@ -95,10 +95,10 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 **Done when:** calibration report exists and the routing threshold is chosen.
 
 ## Phase 9 — Serving & latency ⚡
-- [ ] Merge LoRA, serve with vLLM (OpenAI-compatible server)
-- [ ] Quantize (AWQ 4-bit); compare fp16 vs AWQ: quality, P50/P95, throughput
-- [ ] Load test script with fixed concurrency levels
-- [ ] Latency budget breakdown per pipeline stage
+- [x] Merge LoRA, serve with vLLM (OpenAI-compatible server)
+- [x] Quantize (data-free W8A8 and W4A16; AWQ dropped: no Marlin kernels on T4); compare with fp16: quality (bootstrap), P50/P95/P99, throughput → W8A8 chosen
+- [x] Load test script with fixed concurrency levels (1/8/32/64, `scripts/bench_serving.py`)
+- [ ] Latency budget breakdown per pipeline stage (after Phase 7: needs the full pipeline)
 
 **Done when:** latency table exists with hardware noted.
 
@@ -122,7 +122,7 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 
 1. **Verification:** Base · EN-only SFT · Translate-test · EN+TR SFT · EN+TR SFT+DPO — EN F1, TR F1, rationale F1
 2. **Retrieval:** BM25 · dense · hybrid · hybrid+rerank — R@k, P@k, nDCG@10
-3. **Serving:** fp16 · AWQ — quality, P50/P95, throughput
+3. **Serving:** fp16 · W8A8 · W4A16 — quality, P50/P95, throughput
 4. **Calibration:** ECE before/after, accuracy at fixed coverage
 
 ## Key decisions (log)

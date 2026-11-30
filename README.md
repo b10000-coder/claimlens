@@ -102,6 +102,21 @@ Routing the least confident verdicts to a human (English dev, Run A):
 
 Full report: [`reports/calibration.md`](reports/calibration.md).
 
+### 6. Serving: fp16 vs quantized on one T4
+
+Run A served with vLLM 0.34 on a single Tesla T4 (16 GB, `--dtype half`, up to 64 concurrent sequences). Quantization is data-free round-to-nearest with llm-compressor (compressed-tensors format): all 347 linear layers of the language model are quantized; `lm_head`, the vision tower and the MTP head stay fp16. Latency: 256 HealthVer dev requests, greedy decoding, JSON-schema output, after a 16-request warm-up.
+
+| variant | weights | KV cache | HealthVer F1 (Δ vs fp16, 95% CI) | P95 @ 1 user | P95 @ 64 users | req/s @ 64 users |
+|---|---|---|---|---|---|---|
+| fp16 | 8.6 GiB | 30K tokens | 0.863 | 1.68 s | 13.6 s | 5.5 |
+| **W8A8 (INT8)** | 5.3 GiB | 98K tokens | 0.858 (−0.006 [−0.011, −0.001]) | 0.69 s | **11.4 s** | **7.6** |
+| W4A16 | 3.7 GiB | 122K tokens | 0.842 (−0.021 [−0.033, −0.010]) | **0.52 s** | 14.8 s | 6.0 |
+
+- **One user:** decoding is memory-bound, so the fewest weight bytes win. W4A16 has 3.2× lower P95 than fp16.
+- **Under load** the bottleneck moves to compute. W8A8 runs its matrix multiplies on INT8 tensor cores; W4A16 dequantizes to fp16 first, so its advantage fades and it ends with the worst tail (P99 18.3 s at 64 users). W8A8 gives +37% throughput over fp16.
+- **Quality:** both drops are significant, but W8A8's is half a point. SciFact dev (95 examples) is too small to tell (0.791 / 0.816 / 0.810).
+- **Choice: W8A8** for serving: near-lossless, the best throughput and tail latency under load, and 3.2× more KV cache than fp16. Full table by concurrency: [`reports/serving.md`](reports/serving.md).
+
 ## Engineering decisions worth reading
 
 | decision | why |
@@ -113,6 +128,7 @@ Full report: [`reports/calibration.md`](reports/calibration.md).
 | Translation QA in three layers | Automatic checks (hedges, numbers, length) flagged 26.6%; a modality-preserving second pass cut that to 9.1% (the translator systematically softened facts: "increases" → "may increase"); every Turkish dev/test claim was then reviewed. 133 corrections, including negation flips ("antibiotics **do** work" → "do **not** work") that would have reversed gold labels. |
 | JSON-schema-guided decoding, rationale before label | 100% parseable output; the label is conditioned on the evidence the model chose. |
 | Verifier reads the full abstract | Best sentence-level rationale selection reached F1 ≈ 0.5: too weak to filter evidence before the verifier. |
+| W8A8 (INT8) for serving, not 4-bit | On a T4, 4-bit weight-only wins only for a single user; under load INT8 tensor cores win (+37% vs +9% throughput over fp16) and cost half a point of F1 instead of two. |
 | Free compute only | Development on a MacBook M1 (16 GB); GPU jobs as background Kaggle notebooks on 2× T4 ([`notebooks/kaggle/`](notebooks/kaggle/)), both GPUs used in parallel. |
 
 ## Architecture
@@ -140,12 +156,13 @@ flowchart LR
     DPO --> V
 ```
 
-Planned next: claim decomposition for full LLM answers, per-source verdicts with conflict detection (`CONFLICTING`), the review route in the API response, vLLM serving benchmarks (fp16 vs 4-bit AWQ, P50/P95), API and demo.
+Planned next: claim decomposition for full LLM answers, per-source verdicts with conflict detection (`CONFLICTING`), the review route in the API response, API and demo.
 
 ## Limitations
 
 - **HealthVer splits share topics** (claim-disjoint, but every dev topic appears in train), so HealthVer scores are optimistic. SciFact results point the same way but its dev set is small (95 examples).
 - **Single seed** per training run.
+- **Calibration was fitted on the fp16 model.** The served W8A8 model's probabilities may shift; the temperature and routing threshold must be re-fitted on its outputs before use.
 - **Turkish claims are machine translations.** Real user Turkish is noisier; the cross-lingual numbers are likely optimistic.
 - **Turkish translations were reviewed by an LLM (Claude, a third model family), not by a human annotator.** The Turkish train subset was only partly reviewed (~15% residual noise estimated from a random sample).
 
