@@ -34,7 +34,7 @@ console = Console()
 def main(
     config: Path = Path("configs/data/translate_tr.yaml"),
     data_dir: Path = Path("data/processed"),
-    cache_path: Path = Path("data/processed/translations/claims_tr.jsonl"),
+    cache_path: Path = Path("resources/translations/claims_tr.jsonl"),
     review_path: Path = Path("annotations/translation_review_tr.csv"),
     report_path: Path = Path("reports/translation_qa.md"),
     build_only: bool = False,

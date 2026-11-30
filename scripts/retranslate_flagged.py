@@ -21,7 +21,7 @@ from claimlens.data.translations import TranslationCache
 
 def main(
     config: Path = Path("configs/data/translate_tr.yaml"),
-    cache_path: Path = Path("data/processed/translations/claims_tr.jsonl"),
+    cache_path: Path = Path("resources/translations/claims_tr.jsonl"),
     limit: int = 0,
     dry_run: bool = False,
 ) -> None:

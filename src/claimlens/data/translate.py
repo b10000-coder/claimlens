@@ -72,8 +72,11 @@ _EN_EPISTEMIC = re.compile(
     r"|probably)\b",
     re.I,
 )
-# Turkish potential mood (-(y)Abil-, -(y)AmAyAbil-) and hedging words.
-_TR_EPISTEMIC = re.compile(r"(abil|ebil|mayabil|meyebil|muhtemel|olası|ihtimal|düşündür)", re.I)
+# Turkish potential mood (-(y)Abil-, -(y)AmAyAbil-) and hedging words. Excluded: "stabil"
+# (stable, stabilize) and nouns in -bilirlik ("bulunabilirlik" = availability).
+_TR_EPISTEMIC = re.compile(
+    r"((?<!st)abil(?!irli)|ebil(?!irli)|mayabil|meyebil|muhtemel|olası|ihtimal|düşündür)", re.I
+)
 _NUMBERS = re.compile(r"\d+(?:[.,]\d+)?")
 
 

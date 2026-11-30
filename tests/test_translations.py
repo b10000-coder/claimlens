@@ -107,3 +107,46 @@ def test_modality_instruction_goes_before_the_text():
     strict = translation_messages("Claim.", keep_modality=True)[0]["content"]
     assert plain.endswith("\n\n\nClaim.") and strict.endswith("\n\n\nClaim.")
     assert "degree of certainty" in strict and "degree of certainty" not in plain
+
+
+def test_stabil_and_availability_are_not_hedges():
+    assert (
+        consistency_flags("The virus is stable on surfaces.", "Virüs yüzeylerde stabil kalır.")
+        == []
+    )
+    assert (
+        consistency_flags(
+            "Availability of safe places is effective.",
+            "Güvenli yerlerin bulunabilirliği etkilidir.",
+        )
+        == []
+    )
+    assert "hedge_mismatch" in consistency_flags(
+        "The virus is stable on surfaces.", "Virüs yüzeylerde stabil kalabilir."
+    )
+
+
+def test_apply_review_writes_corrections_and_rejects_bad_rows(tmp_path):
+    import pytest
+
+    from claimlens.data.translations import apply_review
+
+    cache = TranslationCache(tmp_path / "c.jsonl")
+    cache.add("A.", "A-eski.", "m", "raw")
+    cache.add("B.", "B-tr.", "m", "raw")
+    rows = [
+        {"en": "A.", "ok": "n", "corrected_tr": "A-yeni.", "prefilled_by": "llm"},
+        {"en": "B.", "ok": "Y", "corrected_tr": ""},
+        {"en": "B.", "ok": "", "corrected_tr": ""},
+    ]
+    stats = apply_review(cache, rows)
+    assert stats == {"reviewed": 2, "ok": 1, "corrected": 1, "unreviewed": 1}
+    cache.compact()
+    reloaded = TranslationCache(tmp_path / "c.jsonl")
+    assert reloaded.get("A.") == "A-yeni."
+    assert reloaded.rows["A."]["model"] == "review:llm"
+    assert len((tmp_path / "c.jsonl").read_text().splitlines()) == 2
+    with pytest.raises(ValueError, match="corrected_tr is empty"):
+        apply_review(cache, [{"en": "A.", "ok": "n", "corrected_tr": ""}])
+    with pytest.raises(ValueError, match="not in translation cache"):
+        apply_review(cache, [{"en": "Z.", "ok": "y"}])

@@ -44,6 +44,13 @@ class TranslationCache:
         row = self.rows.get(english)
         return row["tr"] if row else None
 
+    def compact(self) -> None:
+        """Rewrite the file with one row per claim (drops superseded rows)."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("w") as f:
+            for row in self.rows.values():
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
     def add(self, english: str, turkish: str, model: str, raw: str) -> None:
         row = {"en": english, "tr": turkish, "model": model, "raw": raw}
         self.rows[english] = row
@@ -66,3 +73,32 @@ def to_turkish(
                 )
             )
     return out
+
+
+def apply_review(cache: TranslationCache, rows: Iterable[dict]) -> dict[str, int]:
+    """Write reviewed corrections (ok == "n" with corrected_tr) into the cache.
+
+    Rows are review-sheet dicts. Returns counts; raises on malformed rows so a bad export
+    is noticed instead of silently ignored.
+    """
+    stats = {"reviewed": 0, "ok": 0, "corrected": 0, "unreviewed": 0}
+    for i, r in enumerate(rows, start=2):  # line 1 is the header
+        ok = (r.get("ok") or "").strip().lower()
+        if not ok:
+            stats["unreviewed"] += 1
+            continue
+        if ok not in ("y", "n"):
+            raise ValueError(f"line {i}: ok must be y or n, got {r['ok']!r}")
+        if r["en"] not in cache.rows:
+            raise ValueError(f"line {i}: claim not in translation cache: {r['en'][:60]!r}")
+        stats["reviewed"] += 1
+        if ok == "y":
+            stats["ok"] += 1
+            continue
+        corrected = (r.get("corrected_tr") or "").strip()
+        if not corrected:
+            raise ValueError(f"line {i}: ok is n but corrected_tr is empty")
+        reviewer = (r.get("prefilled_by") or "").strip() or "human"
+        cache.add(r["en"], corrected, f"review:{reviewer}", corrected)
+        stats["corrected"] += 1
+    return stats
