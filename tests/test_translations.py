@@ -150,3 +150,14 @@ def test_apply_review_writes_corrections_and_rejects_bad_rows(tmp_path):
         apply_review(cache, [{"en": "A.", "ok": "n", "corrected_tr": ""}])
     with pytest.raises(ValueError, match="not in translation cache"):
         apply_review(cache, [{"en": "Z.", "ok": "y"}])
+
+
+def test_back_translation_prompt_and_translate_test_examples():
+    from claimlens.data.translate import back_translation_messages
+    from claimlens.data.translations import to_translate_test
+
+    prompt = back_translation_messages("İddia.")[0]["content"]
+    assert "Turkish (tr) to English (en)" in prompt and prompt.endswith("\n\n\nİddia.")
+    tr = _ex("İddia.").model_copy(update={"lang": "tr", "example_id": "x-tr"})
+    (tt,) = to_translate_test([tr, _ex("Eksik.")], {"İddia.": "Claim."})
+    assert (tt.claim, tt.lang, tt.example_id) == ("Claim.", "en", "x-tr-tt")

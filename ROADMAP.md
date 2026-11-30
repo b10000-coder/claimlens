@@ -49,18 +49,18 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 **Done when:** "Base" row of the main results table exists.
 
 ## Phase 4 — Turkish data 🖥️
-- [ ] Translate claims with an open LLM: all test claims + ~25% of train claims
-- [ ] Manual QA on ~100 samples; check hedging is preserved ("may reduce" ≠ "reduces")
-- [ ] TR test set: TR claim → EN evidence
+- [x] Translate claims with an open LLM (TranslateGemma 12B, different family from the verifier): all dev + test claims + 25% of train claims
+- [x] QA: automatic consistency checks (hedges, numbers, length) + modality-preserving second pass; LLM review of every TR dev/test claim and of flagged/random train claims (`reports/translation_review*.md`)
+- [x] TR dev/test sets: TR claim → EN evidence (translations tracked in `resources/translations/`)
 - [ ] Translate-test baseline: TR claim → EN → EN model (measure accuracy + added latency)
 
 **Done when:** TR test set is frozen and the translate-test row exists.
 
 ## Phase 5 — SFT (LoRA) ⚡
-- [ ] SFT data builder: claim + evidence → JSON (label + rationale ids + short explanation)
-- [ ] Train with Unsloth + PEFT, 16-bit LoRA (Qwen3.5), fixed seeds, configs in YAML
+- [x] SFT data builder: claim + evidence → JSON (rationale ids + label; explanation dropped, the selected evidence sentences are the explanation)
+- [x] Train with Unsloth + PEFT, 16-bit LoRA (Qwen3.5), fixed seeds, configs in YAML
 - [ ] Ablation: QLoRA on Phi-4-mini
-- [ ] Run A: EN-only SFT
+- [x] Run A: EN-only SFT (dev macro-F1: HealthVer 0.621 → 0.863, SciFact 0.606 → 0.791)
 - [ ] Run B: EN + 25% TR SFT
 - [ ] Eval both on EN and TR test; check EN does not regress
 - [ ] OOD: train SciFact → test HealthVer and vice versa
@@ -142,6 +142,11 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 | Model selection on dev splits only | Test splits reserved for final reporting; SciFact dev (95) differences under ~2 points treated as noise (run-to-run variance) |
 | Base model: Qwen3.5-4B, 16-bit LoRA (fp32 compute on T4) | Best zero-shot model; smoke test on T4: loss 0.74 → 0.03, no NaN, 10.5 GB peak, ~2.2 h per epoch on full data. Unsloth advises against QLoRA for Qwen3.5 and switches it to fp32 because fp16 is unstable |
 | Phi-4-mini kept as QLoRA ablation | Trains on T4 in 3.7 GB, ~1.4 h per epoch; lets the report compare 16-bit LoRA vs QLoRA |
+| Translator: TranslateGemma 12B (Ollama) | Fewest meaning errors in a 3-model comparison; different model family from the verifier (Gemma vs Qwen), so the verifier is not tested on its own phrasing |
+| Modality-preserving second translation pass | 12B systematically softened factual claims ("increases" → "artırabilir"), which can invalidate gold labels; an explicit instruction fixed 82 of 181 flagged claims |
+| All TR dev/test claims reviewed (LLM: Claude, a third model family) | Unflagged translations still had ~18% meaning errors (random sample), incl. negation flips; TR scores must reflect the model, not translation noise. TR train keeps ~15% noise (documented) |
+| TR train subset = 25% of train claims | Keeps Run A vs Run B a one-variable comparison at modest translation cost |
+| SFT target without free-text explanation | The selected evidence sentences are a faithful explanation; generated text adds latency and can be unfaithful |
 
 ## Repository structure
 

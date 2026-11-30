@@ -75,6 +75,22 @@ def to_turkish(
     return out
 
 
+def to_translate_test(
+    examples: Iterable[VerificationExample], back: dict[str, str]
+) -> list[VerificationExample]:
+    """Turkish examples with the claim translated back to English (translate-test)."""
+    out = []
+    for ex in examples:
+        en = back.get(ex.claim)
+        if en:
+            out.append(
+                ex.model_copy(
+                    update={"claim": en, "lang": "en", "example_id": f"{ex.example_id}-tt"}
+                )
+            )
+    return out
+
+
 def apply_review(cache: TranslationCache, rows: Iterable[dict]) -> dict[str, int]:
     """Write reviewed corrections (ok == "n" with corrected_tr) into the cache.
 

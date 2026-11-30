@@ -24,6 +24,20 @@ _NEGATION = re.compile(r"\b(not|no|never|without|none|neither|nor|cannot)\b|n't\
 _NUMBER = re.compile(r"\d")
 
 
+# TR -> EN for the translate-test baseline (same TranslateGemma wording, languages swapped).
+BACK_TRANSLATION_PROMPT = (
+    "You are a professional Turkish (tr) to English (en) translator. Your goal is to "
+    "accurately convey the meaning and nuances of the original Turkish text while adhering "
+    "to English grammar, vocabulary, and cultural sensitivities. Produce only the English "
+    "translation, without any additional explanations or commentary. Please translate the "
+    "following Turkish text into English:\n\n\n{text}"
+)
+
+
+def back_translation_messages(text: str) -> list[dict[str, str]]:
+    return [{"role": "user", "content": BACK_TRANSLATION_PROMPT.format(text=text)}]
+
+
 # Appended for a second pass on claims whose certainty changed in translation.
 MODALITY_INSTRUCTION = (
     "Keep exactly the same degree of certainty as the English. If the English states "

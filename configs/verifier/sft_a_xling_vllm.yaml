@@ -1,9 +1,11 @@
-# Cross-lingual baseline: Run A (trained on English only) evaluated on Turkish claims.
-# Answers "how much does Turkish training data add?" when compared with Run B.
+# Cross-lingual baselines for Run A (trained on English only):
+#   *_tr: Turkish claims given directly (zero-shot cross-lingual transfer)
+#   *_tt: Turkish claims translated back to English first (translate-test)
+# Compared with Run B, this answers "how much does Turkish training data add?".
 run_name: sft-a-en-qwen35_4b-xling
 
 model:
-  base_url: http://localhost:8000/v1
+  base_url: http://localhost:8001/v1  # served on the second T4 while Run B trains
   model: claimlens-sft-a
   api_key: not-needed
   temperature: 0.0
@@ -17,3 +19,5 @@ model:
 datasets:
   - {name: healthver_tr, split: dev}
   - {name: scifact_tr, split: dev}
+  - {name: healthver_tt, split: dev}
+  - {name: scifact_tt, split: dev}
