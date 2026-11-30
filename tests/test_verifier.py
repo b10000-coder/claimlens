@@ -176,3 +176,32 @@ def test_llm_client_survives_multiple_event_loops():
         assert len(results) == 4
     finally:
         server.shutdown()
+
+
+def test_generate_stores_label_probs_when_logprobs_requested(tmp_path):
+    from claimlens.data.schema import Label, VerificationExample
+    from claimlens.verifier.evaluate import RawStore, generate
+
+    class FakeLogprobClient:
+        prompt_variant = "sft"
+        top_logprobs = 5
+
+        async def complete_many(self, batch, on_result, on_logprobs=None):
+            tokens = [('{"label": "', {}), ("SUP", {"SUP": -0.1, "NE": -2.5}), ('PORTS"}', {})]
+            for i in range(len(batch)):
+                on_logprobs(i, tokens)
+                on_result(i, '{"label": "SUPPORTS"}', 0.1)
+
+    ex = VerificationExample(
+        example_id="e1",
+        source="scifact",
+        split="dev",
+        claim_id="1",
+        claim="c",
+        evidence=["s"],
+        label=Label.SUPPORTS,
+    )
+    store = RawStore(tmp_path / "p.jsonl")
+    generate(FakeLogprobClient(), [ex], store)
+    probs = RawStore(tmp_path / "p.jsonl").rows["e1"]["label_probs"]
+    assert probs["SUPPORTS"] > 0.9 and probs["REFUTES"] == 0.0

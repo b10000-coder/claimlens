@@ -15,6 +15,7 @@ from claimlens.data.io import read_jsonl
 from claimlens.data.schema import Label, VerificationExample
 from claimlens.retrieval.rationale import rationale_metrics
 from claimlens.verifier.client import LLMClient
+from claimlens.verifier.confidence import label_distribution
 from claimlens.verifier.metrics import classification_metrics
 from claimlens.verifier.parse import parse_verdict
 from claimlens.verifier.prompt import build_messages
@@ -43,8 +44,8 @@ class RawStore:
                     row = json.loads(line)
                     self.rows[row["example_id"]] = row
 
-    def add(self, example_id: str, raw: str, latency_s: float) -> None:
-        row = {"example_id": example_id, "raw": raw, "latency_s": latency_s}
+    def add(self, example_id: str, raw: str, latency_s: float, **extra) -> None:
+        row = {"example_id": example_id, "raw": raw, "latency_s": latency_s, **extra}
         self.rows[example_id] = row
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a") as f:
@@ -54,17 +55,27 @@ class RawStore:
 def generate(client: LLMClient, examples: list[VerificationExample], store: RawStore) -> int:
     todo = [ex for ex in examples if ex.example_id not in store.rows]
     done = 0
+    label_probs: dict[int, dict[str, float] | None] = {}
+
+    def on_logprobs(i: int, tokens: list) -> None:
+        label_probs[i] = label_distribution(tokens)
 
     def on_result(i: int, text: str, latency: float) -> None:
         nonlocal done
-        store.add(todo[i].example_id, text, latency)
+        extra = (
+            {"label_probs": label_probs.pop(i, None)} if getattr(client, "top_logprobs", 0) else {}
+        )
+        store.add(todo[i].example_id, text, latency, **extra)
         done += 1
         print(f"\r  generated {done}/{len(todo)}", end="" if done < len(todo) else "\n", flush=True)
 
     if todo:
         variant = getattr(client, "prompt_variant", "zeroshot")
         batch = [build_messages(ex.claim, ex.evidence, variant) for ex in todo]
-        asyncio.run(client.complete_many(batch, on_result))
+        if getattr(client, "top_logprobs", 0):
+            asyncio.run(client.complete_many(batch, on_result, on_logprobs))
+        else:
+            asyncio.run(client.complete_many(batch, on_result))
     return len(todo)
 
 

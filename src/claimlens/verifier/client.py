@@ -26,6 +26,7 @@ class LLMClient:
         concurrency: int = 4,
         timeout_s: float = 120.0,
         prompt_variant: PromptVariant = "zeroshot",
+        top_logprobs: int = 0,
     ) -> None:
         self.base_url = base_url
         self.api_key = api_key
@@ -36,6 +37,7 @@ class LLMClient:
         self.extra_body = extra_body or {}
         self.concurrency = concurrency
         self.prompt_variant = prompt_variant
+        self.top_logprobs = top_logprobs  # >0: also return per-token top-k log-probs
         self.response_format = self._response_format(response_format, prompt_variant)
 
     @staticmethod
@@ -50,7 +52,9 @@ class LLMClient:
             return {"type": "json_object"}
         return None
 
-    async def _complete(self, client, messages: list[dict[str, str]]) -> tuple[str, float]:
+    async def _complete(
+        self, client, messages: list[dict[str, str]]
+    ) -> tuple[str, float, list[tuple[str, dict[str, float]]] | None]:
         kwargs: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
@@ -60,16 +64,32 @@ class LLMClient:
         }
         if self.response_format is not None:
             kwargs["response_format"] = self.response_format
+        if self.top_logprobs:
+            kwargs["logprobs"] = True
+            kwargs["top_logprobs"] = self.top_logprobs
         t0 = time.perf_counter()
         resp = await client.chat.completions.create(**kwargs)
-        return resp.choices[0].message.content or "", time.perf_counter() - t0
+        latency = time.perf_counter() - t0
+        choice = resp.choices[0]
+        tokens = None
+        if self.top_logprobs and choice.logprobs and choice.logprobs.content:
+            tokens = [
+                (t.token, {alt.token: alt.logprob for alt in (t.top_logprobs or [])})
+                for t in choice.logprobs.content
+            ]
+        return choice.message.content or "", latency, tokens
 
     async def complete_many(
         self,
         batch: list[list[dict[str, str]]],
         on_result: Callable[[int, str, float], None],
+        on_logprobs: Callable[[int, list], None] | None = None,
     ) -> None:
-        """Run all requests with bounded concurrency; on_result(index, text, latency)."""
+        """Run all requests with bounded concurrency; on_result(index, text, latency).
+
+        With top_logprobs > 0, on_logprobs(index, tokens) also receives
+        [(token, {alternative: logprob})] for every generated token.
+        """
         from openai import AsyncOpenAI
 
         sem = asyncio.Semaphore(self.concurrency)
@@ -79,7 +99,9 @@ class LLMClient:
 
             async def run(i: int, messages: list[dict[str, str]]) -> None:
                 async with sem:
-                    text, latency = await self._complete(client, messages)
+                    text, latency, tokens = await self._complete(client, messages)
+                if on_logprobs is not None and tokens is not None:
+                    on_logprobs(i, tokens)
                 on_result(i, text, latency)
 
             await asyncio.gather(*(run(i, m) for i, m in enumerate(batch)))
