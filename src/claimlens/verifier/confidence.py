@@ -100,3 +100,46 @@ def risk_coverage(
             }
         )
     return out
+
+
+def fit_isotonic(confidence: Sequence[float], correct: Sequence[bool]):
+    """Monotone map confidence -> P(correct) by pool-adjacent-violators.
+
+    Non-parametric, so it can fix a mis-shaped reliability curve that a single
+    temperature cannot; monotone, so the ranking (and risk-coverage) is unchanged.
+    Returns a function; inputs between fitted blocks take the next block's value.
+    """
+    import bisect
+
+    order = sorted(range(len(confidence)), key=lambda i: confidence[i])
+    blocks: list[list[float]] = []  # [upper confidence, sum correct, count]
+    for i in order:
+        blocks.append([confidence[i], float(correct[i]), 1.0])
+        while len(blocks) > 1 and blocks[-2][1] / blocks[-2][2] >= blocks[-1][1] / blocks[-1][2]:
+            hi, s, n = blocks.pop()
+            blocks[-1] = [hi, blocks[-1][1] + s, blocks[-1][2] + n]
+    uppers = [b[0] for b in blocks]
+    values = [b[1] / b[2] for b in blocks]
+
+    def predict(c: float) -> float:
+        return values[min(bisect.bisect_left(uppers, c), len(values) - 1)]
+
+    return predict
+
+
+def auroc(confidence: Sequence[float], correct: Sequence[bool]) -> float:
+    """P(a random correct verdict is more confident than a random wrong one); ties = 1/2."""
+    pos = [c for c, ok in zip(confidence, correct, strict=True) if ok]
+    neg = [c for c, ok in zip(confidence, correct, strict=True) if not ok]
+    if not pos or not neg:
+        return float("nan")
+    ranked = sorted([(c, 1) for c in pos] + [(c, 0) for c in neg])
+    rank_sum, i = 0.0, 0
+    while i < len(ranked):
+        j = i
+        while j < len(ranked) and ranked[j][0] == ranked[i][0]:
+            j += 1
+        avg_rank = (i + 1 + j) / 2
+        rank_sum += avg_rank * sum(lab for _, lab in ranked[i:j])
+        i = j
+    return (rank_sum - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg))

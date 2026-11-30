@@ -84,13 +84,15 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 
 **Done when:** one call returns a per-claim structured report.
 
-## Phase 8 — Calibration & abstention 🖥️
-- [ ] Confidence features: verdict probability, agreement, retrieval score
-- [ ] Calibrator: temperature scaling / isotonic, fit on dev only
-- [ ] ECE + reliability diagram
-- [ ] Selective prediction curve (coverage vs accuracy), threshold chosen on dev
+## Phase 8 — Calibration & human review 🖥️/⚡
+- [x] Label confidence from token log-probs (top-20 at the first label token)
+- [x] ECE + reliability table; temperature scaling vs isotonic, cross-fitted over claims
+- [x] Selective prediction: risk-coverage table, AUROC for error detection (Run A 0.750, DPO 0.736)
+- [x] Operating point: 80% coverage, accuracy 0.876 -> 0.923, NEI->SUPPORTS 65 -> 34 (20% to human review)
+- [x] Final model: Run A + isotonic calibration (`reports/calibration.md`)
+- [ ] Wire the threshold into the API response (`route: auto | human_review`)
 
-**Done when:** "accuracy at X% coverage" is reported and the threshold is in config.
+**Done when:** calibration report exists and the routing threshold is chosen.
 
 ## Phase 9 — Serving & latency ⚡
 - [ ] Merge LoRA, serve with vLLM (OpenAI-compatible server)
@@ -150,6 +152,9 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 | Significance: paired bootstrap over claims | HealthVer has ~8 evidence pairs per claim, so examples are not independent; resampling claims gives honest CIs (±2-4 points on HealthVer dev, ±6-9 on SciFact dev) |
 | Base model for DPO and the pipeline: Run A (EN-only SFT) | Run B (+25% TR) gave no significant gain in either language; Run A is simpler and transfers to TR with a small gap (-2.9 on HealthVer). TR input: direct (fast) or translate-test (+2.0, extra call) |
 | Final model chosen after calibration, not after DPO | DPO moved the model in the intended direction but only slightly (fewer NEI->SUPPORTS, at a cost in REFUTES recall). A calibrated confidence threshold controls the same risk trade-off explicitly; pick Run A vs DPO on the risk-coverage curve |
+| Choose the model by error discrimination (AUROC), not calibration (ECE) | The review route works only if confidence separates right from wrong verdicts; ECE can be repaired afterwards with a monotone calibrator, AUROC cannot. Run A wins on AUROC; DPO only on raw-temperature ECE |
+| Isotonic over temperature scaling | Run A's reliability curve is mis-shaped (over- and under-confident in different ranges); one temperature cannot fix that, a monotone map can, without changing which claims are routed |
+| Operating point: 80% coverage | Halves NEI->SUPPORTS at a 20% review rate; a single threshold that a deployment can move |
 
 ## Repository structure
 

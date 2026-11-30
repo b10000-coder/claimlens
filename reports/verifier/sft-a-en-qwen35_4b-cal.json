@@ -1,0 +1,164 @@
+{
+  "healthver/dev": {
+    "n": 1917,
+    "SUPPORTS_precision": 0.8302919708029197,
+    "SUPPORTS_recall": 0.8536585365853658,
+    "SUPPORTS_f1": 0.8418131359851989,
+    "REFUTES_precision": 0.8097560975609757,
+    "REFUTES_recall": 0.8491048593350383,
+    "REFUTES_f1": 0.82896379525593,
+    "NEI_precision": 0.9374348279457768,
+    "NEI_recall": 0.905337361530715,
+    "NEI_f1": 0.9211065573770492,
+    "macro_f1": 0.8639611628727261,
+    "accuracy": 0.8794992175273866,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 455,
+        "REFUTES": 44,
+        "NEI": 34
+      },
+      "REFUTES": {
+        "SUPPORTS": 33,
+        "REFUTES": 332,
+        "NEI": 26
+      },
+      "NEI": {
+        "SUPPORTS": 60,
+        "REFUTES": 34,
+        "NEI": 899
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 5.192738663885236,
+    "latency_p50_s": 5.173405765000098,
+    "latency_p95_s": 6.127325779000103
+  },
+  "scifact/dev": {
+    "n": 95,
+    "SUPPORTS_precision": 0.7333333333333333,
+    "SUPPORTS_recall": 0.7857142857142857,
+    "SUPPORTS_f1": 0.7586206896551724,
+    "REFUTES_precision": 0.8,
+    "REFUTES_recall": 0.7619047619047619,
+    "REFUTES_f1": 0.7804878048780488,
+    "NEI_precision": 0.8444444444444444,
+    "NEI_recall": 0.8260869565217391,
+    "NEI_f1": 0.8351648351648352,
+    "macro_f1": 0.7914244432326855,
+    "accuracy": 0.8,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 22,
+        "REFUTES": 1,
+        "NEI": 5
+      },
+      "REFUTES": {
+        "SUPPORTS": 3,
+        "REFUTES": 16,
+        "NEI": 2
+      },
+      "NEI": {
+        "SUPPORTS": 5,
+        "REFUTES": 3,
+        "NEI": 38
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 11.692261767042098,
+    "latency_p50_s": 11.086556178000137,
+    "latency_p95_s": 19.754355890999932,
+    "rationale": {
+      "precision": 0.8823529411764706,
+      "recall": 0.6976744186046512,
+      "f1": 0.7792207792207793,
+      "hit_rate": 0.8367346938775511,
+      "full_recall_rate": 0.673469387755102
+    }
+  },
+  "healthver_tr/dev": {
+    "n": 1917,
+    "SUPPORTS_precision": 0.7802385008517888,
+    "SUPPORTS_recall": 0.8592870544090057,
+    "SUPPORTS_f1": 0.8178571428571427,
+    "REFUTES_precision": 0.7924528301886793,
+    "REFUTES_recall": 0.7519181585677749,
+    "REFUTES_f1": 0.7716535433070866,
+    "NEI_precision": 0.9311783107403545,
+    "NEI_recall": 0.8992950654582075,
+    "NEI_f1": 0.9149590163934426,
+    "macro_f1": 0.8348232341858907,
+    "accuracy": 0.8581116327595201,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 458,
+        "REFUTES": 46,
+        "NEI": 29
+      },
+      "REFUTES": {
+        "SUPPORTS": 60,
+        "REFUTES": 294,
+        "NEI": 37
+      },
+      "NEI": {
+        "SUPPORTS": 69,
+        "REFUTES": 31,
+        "NEI": 893
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 5.360283799755872,
+    "latency_p50_s": 5.368042293999906,
+    "latency_p95_s": 6.2238455710000835
+  },
+  "scifact_tr/dev": {
+    "n": 95,
+    "SUPPORTS_precision": 0.8636363636363636,
+    "SUPPORTS_recall": 0.6785714285714286,
+    "SUPPORTS_f1": 0.76,
+    "REFUTES_precision": 0.8333333333333334,
+    "REFUTES_recall": 0.7142857142857143,
+    "REFUTES_f1": 0.7692307692307692,
+    "NEI_precision": 0.7818181818181819,
+    "NEI_recall": 0.9347826086956522,
+    "NEI_f1": 0.8514851485148516,
+    "macro_f1": 0.7935719725818736,
+    "accuracy": 0.8105263157894737,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 19,
+        "REFUTES": 1,
+        "NEI": 8
+      },
+      "REFUTES": {
+        "SUPPORTS": 2,
+        "REFUTES": 15,
+        "NEI": 4
+      },
+      "NEI": {
+        "SUPPORTS": 1,
+        "REFUTES": 2,
+        "NEI": 43
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 11.492142559242096,
+    "latency_p50_s": 11.228540792999866,
+    "latency_p95_s": 17.127786030999914,
+    "rationale": {
+      "precision": 0.8360655737704918,
+      "recall": 0.5930232558139535,
+      "f1": 0.6938775510204083,
+      "hit_rate": 0.7346938775510204,
+      "full_recall_rate": 0.5306122448979592
+    }
+  }
+}

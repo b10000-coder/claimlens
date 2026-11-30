@@ -67,3 +67,21 @@ def test_ece_and_risk_coverage():
     assert perfect["ece"] == pytest.approx(0.0)
     rc = risk_coverage(conf, correct, [1.0, 0.5])
     assert rc[0]["accuracy"] == 0.75 and rc[1]["accuracy"] == 1.0 and rc[1]["kept"] == 2
+
+
+def test_isotonic_is_monotone_and_fixes_underconfidence():
+    from claimlens.verifier.confidence import fit_isotonic
+
+    conf = [0.5] * 10 + [0.6] * 10 + [0.7] * 10
+    correct = [True] * 8 + [False] * 2 + [True] * 9 + [False] + [True] * 10
+    f = fit_isotonic(conf, correct)
+    assert f(0.5) == pytest.approx(0.8) and f(0.6) == pytest.approx(0.9) and f(0.7) == 1.0
+    assert f(0.55) <= f(0.65) <= f(0.99)
+
+
+def test_auroc():
+    from claimlens.verifier.confidence import auroc
+
+    assert auroc([0.9, 0.8, 0.2, 0.1], [True, True, False, False]) == 1.0
+    assert auroc([0.1, 0.2, 0.8, 0.9], [True, True, False, False]) == 0.0
+    assert auroc([0.5, 0.5], [True, False]) == 0.5

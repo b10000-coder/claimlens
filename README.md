@@ -12,7 +12,7 @@ It is a verification component, not a chatbot: one claim in, one structured verd
 {"rationale": [2, 5], "label": "REFUTES"}
 ```
 
-> 🚧 Work in progress. The retrieval, verifier, Turkish and DPO experiments are done or running; the multi-agent pipeline, calibration, serving benchmarks and demo are next. See [ROADMAP.md](ROADMAP.md).
+> 🚧 Work in progress. Retrieval, verifier, Turkish, DPO and calibration experiments are done; the multi-agent pipeline, serving benchmarks and demo are next. See [ROADMAP.md](ROADMAP.md).
 
 ## Why this is hard
 
@@ -75,6 +75,33 @@ DPO on top of Run A, trained on held-out mistakes of the same recipe (2,139 pair
 
 The model became more cautious, as intended, and paid for it with REFUTES cases drifting to NEI. A likely reason the effect is small: Run A had seen every training claim, so the pairs were not its *own* mistakes. The final model is chosen after calibration, where a confidence threshold controls the same trade-off explicitly.
 
+### 5. Calibration and human review: the confidence is the safety mechanism
+
+Confidence comes from the token log-probs of the label (top-20 alternatives at its first token), conditioned on the evidence the model selected. Calibrators are cross-fitted over claims, so they are never evaluated on what they were fitted on.
+
+| | Run A | DPO |
+|---|---|---|
+| ECE, raw | 0.096 | 0.125 |
+| ECE, temperature scaling | 0.082 (T = 4.6) | 0.016 (T = 8.3) |
+| ECE, isotonic | **0.038** | 0.016 |
+| **AUROC, error detection** | **0.750** | 0.736 |
+
+Routing the least confident verdicts to a human (English dev, Run A):
+
+| auto-decided | sent to review | accuracy | NEI → SUPPORTS |
+|---|---|---|---|
+| 100% | 0% | 0.876 | 65 |
+| 90% | 10% | 0.903 | 47 |
+| **80%** | **20%** | **0.923** | **34** |
+| 70% | 30% | 0.929 | 20 |
+
+- **Calibration and discrimination are different things.** DPO is better calibrated after temperature scaling, but its confidence separates right from wrong verdicts worse (at 80% coverage it keeps 40 risky approvals vs 34 for Run A). For a review queue, discrimination is what matters; calibration can be fixed afterwards, discrimination cannot.
+- **Final model: Run A + isotonic calibration**, operating at 80% coverage: one claim in five goes to a human, accuracy on the rest rises to 92.3% and risky approvals roughly halve. A single threshold, adjustable per deployment; DPO's whole training run moved the same error count from 60 to 55.
+- The English calibrator transfers to Turkish claims (ECE 0.109 → 0.009, AUROC 0.767), but the Turkish dev claims are translations of the English ones, so this is not an independent test.
+- Low-confidence verdicts are disproportionately SUPPORTS/REFUTES (empty-rationale NEI verdicts are the most confident), so the review queue is enriched in claims that need a decision.
+
+Full report: [`reports/calibration.md`](reports/calibration.md).
+
 ## Engineering decisions worth reading
 
 | decision | why |
@@ -113,7 +140,7 @@ flowchart LR
     DPO --> V
 ```
 
-Planned next: claim decomposition for full LLM answers, per-source verdicts with conflict detection (`CONFLICTING`), calibrated confidence with a human-review route, vLLM serving benchmarks (fp16 vs 4-bit AWQ, P50/P95), API and demo.
+Planned next: claim decomposition for full LLM answers, per-source verdicts with conflict detection (`CONFLICTING`), the review route in the API response, vLLM serving benchmarks (fp16 vs 4-bit AWQ, P50/P95), API and demo.
 
 ## Limitations
 

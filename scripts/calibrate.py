@@ -17,7 +17,14 @@ import typer
 
 from claimlens.data.schema import Label
 from claimlens.training.dpo_data import assign_fold
-from claimlens.verifier.confidence import apply_temperature, ece, fit_temperature, risk_coverage
+from claimlens.verifier.confidence import (
+    apply_temperature,
+    auroc,
+    ece,
+    fit_isotonic,
+    fit_temperature,
+    risk_coverage,
+)
 from claimlens.verifier.evaluate import RawStore, load_examples
 from claimlens.verifier.metrics import classification_metrics
 from claimlens.verifier.parse import parse_verdict
@@ -90,6 +97,21 @@ def main(
                 conf_cal[i] = c
         t_all = fit_temperature([r["probs"] for r in have], [r["gold"] for r in have])
 
+        # cross-fitted isotonic map on the raw confidence (monotone: same ranking)
+        raw_conf = calibrated(en, 1.0)
+        correct_en = [r["pred"] == r["gold"] for r in en]
+        conf_iso = [0.0] * len(en)
+        for k in (0, 1):
+            fit_idx = [i for i, r in enumerate(en) if r["fold"] != k]
+            f = fit_isotonic([raw_conf[i] for i in fit_idx], [correct_en[i] for i in fit_idx])
+            for i, r in enumerate(en):
+                if r["fold"] == k:
+                    conf_iso[i] = f(raw_conf[i])
+        iso_all = fit_isotonic(raw_conf, correct_en)
+        raw_conf_tr = calibrated(tr, 1.0)
+        iso_tr = [iso_all(c) for c in raw_conf_tr]
+        correct_tr = [r["pred"] == r["gold"] for r in tr]
+
         raw_en = summary(en, calibrated(en, 1.0))
         cal_en = summary(en, conf_cal)
         raw_tr = summary(tr, calibrated(tr, 1.0))
@@ -103,6 +125,10 @@ def main(
             "en_calibrated": cal_en,
             "tr_raw": raw_tr,
             "tr_calibrated_with_en_T": cal_tr,
+            "en_ece_isotonic": ece(conf_iso, correct_en)["ece"],
+            "tr_ece_isotonic_en_fit": ece(iso_tr, correct_tr)["ece"],
+            "en_auroc": auroc(raw_conf, correct_en),
+            "tr_auroc": auroc(raw_conf_tr, correct_tr),
         }
 
         lines += [
@@ -113,15 +139,24 @@ def main(
             f"Temperature (fit on all English dev claims): {t_all:.2f}; cross-fitted folds: "
             f"{temps[0]:.2f} / {temps[1]:.2f}.",
             "",
-            "| claims | ECE raw | ECE calibrated |",
-            "|---|---|---|",
-            f"| English (HealthVer + SciFact, cross-fitted T) | {raw_en['ece']['ece']:.3f} | "
-            f"{cal_en['ece']['ece']:.3f} |",
-            f"| Turkish (English T applied unchanged) | {raw_tr['ece']['ece']:.3f} | "
-            f"{cal_tr['ece']['ece']:.3f} |",
+            "| claims | ECE raw | ECE temperature | ECE isotonic | AUROC (error detection) |",
+            "|---|---|---|---|---|",
+            f"| English (cross-fitted calibrators) | {raw_en['ece']['ece']:.3f} | "
+            f"{cal_en['ece']['ece']:.3f} | {report[run]['en_ece_isotonic']:.3f} | "
+            f"{report[run]['en_auroc']:.3f} |",
+            f"| Turkish (English calibrators unchanged) | {raw_tr['ece']['ece']:.3f} | "
+            f"{cal_tr['ece']['ece']:.3f} | {report[run]['tr_ece_isotonic_en_fit']:.3f} | "
+            f"{report[run]['tr_auroc']:.3f} |",
+            "",
+            "AUROC: how well confidence separates correct from wrong verdicts (0.5 = no signal);",
+            "it decides how useful the review route is. ECE: how far the stated confidence is",
+            "from the observed accuracy.",
             "",
             "Selective prediction, English claims (calibrated confidence; the rest goes to "
             "human review):",
+            "",
+            "Macro-F1 at low coverage is misleading: the most confident verdicts are mostly NEI,",
+            "so some classes nearly vanish from the kept set. Accuracy is the metric to read.",
             "",
             "| coverage | threshold | accuracy | macro-F1 | NEI→SUPPORTS kept |",
             "|---|---|---|---|---|",
