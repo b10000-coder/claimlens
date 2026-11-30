@@ -2,27 +2,131 @@
 
 [![ci](https://github.com/b10000-coder/claimlens/actions/workflows/ci.yml/badge.svg)](https://github.com/b10000-coder/claimlens/actions/workflows/ci.yml)
 
-> 🚧 Work in progress — see [ROADMAP.md](ROADMAP.md) for current status.
+**Evidence-grounded verification of medical claims, with a fine-tuned small verifier that runs on a free GPU.**
 
-Evidence-grounded verification of medical claims and LLM answers.
+Given a health claim and scientific evidence, ClaimLens decides whether the evidence **supports** it, **refutes** it, or is **not enough** to say (NEI), and it points to the exact evidence sentences behind the verdict. It works for English and Turkish claims (evidence stays English).
 
-Given a health claim (or a full LLM answer), ClaimLens retrieves scientific evidence, decides per claim whether it is **supported**, **refuted**, **conflicting** or has **insufficient evidence**, and returns rationale sentences and a calibrated confidence score. Low-confidence cases are routed to human review.
+It is a verification component, not a chatbot: one claim in, one structured verdict out.
 
-## Highlights (planned)
+```json
+{"rationale": [2, 5], "label": "REFUTES"}
+```
 
-- **Fine-tuned verifier** — QLoRA SFT + DPO on HealthVer / SciFact, bilingual (English + Turkish)
-- **Hybrid, hierarchical retrieval** — BM25 + dense + reranker; abstract → sentence
-- **Multi-agent pipeline** — per-source verdicts, conflict detection, consensus (LangGraph)
-- **Calibrated abstention** — ECE, selective prediction, human-review queue
-- **Self-hosted inference** — vLLM, fp16 vs 4-bit AWQ, P50/P95 latency
+> 🚧 Work in progress. The retrieval, verifier, Turkish and DPO experiments are done or running; the multi-agent pipeline, calibration, serving benchmarks and demo are next. See [ROADMAP.md](ROADMAP.md).
+
+## Why this is hard
+
+- A model that says "supported" whenever the topic matches looks good on easy data and is dangerous in practice. The costly error is **NEI → SUPPORTS**: approving a claim the evidence does not back.
+- Small models fail at the format before they fail at the task: unparseable output, rationales that don't exist, "thinking" modes that add 10 s per claim.
+- Evaluation is easy to get wrong. HealthVer pairs each claim with ~8 evidence passages, so 1,917 dev examples are only 230 independent claims; naive confidence intervals are far too narrow.
+
+## Results so far (dev sets; test sets stay untouched until the final model)
+
+### 1. Retrieval: SciFact, evidence-level relevance
+
+| method | nDCG@10 |
+|---|---|
+| BM25 | 0.838 |
+| dense (bge-m3) | 0.818 |
+| hybrid (RRF) | 0.867 |
+| **hybrid + reranker (bge-reranker-v2-m3)** | **0.899** (recall@1 0.800) |
+
+The metric code was validated against the BEIR reference first (BM25 nDCG@10 0.686 vs 0.665 reported on the BEIR query set).
+
+### 2. Verifier: zero-shot vs fine-tuned (Qwen3.5-4B, 16-bit LoRA)
+
+| model | HealthVer macro-F1 | HealthVer REFUTES F1 | SciFact macro-F1 | p50 latency (T4) |
+|---|---|---|---|---|
+| Phi-4-mini, zero-shot | 0.511 | 0.263 | 0.574 | – |
+| Qwen3.5-4B, zero-shot | 0.621 | 0.567 | 0.606 | 10.0 s |
+| **Qwen3.5-4B, SFT (Run A, English)** | **0.863** | **0.829** | **0.791** | **5.6 s** |
+
+Parse success is 100% after SFT. Latency halved because the model was trained to output only rationale ids and a label: the selected evidence sentences *are* the explanation, so no free text is generated.
+
+### 3. Turkish: is Turkish training data worth it?
+
+Claims were machine-translated into Turkish; evidence stays English. Three ways to handle a Turkish claim:
+
+| HealthVer dev (230 claims) | macro-F1 |
+|---|---|
+| Run A, English claims (reference) | 0.863 |
+| Run A, Turkish claims directly (English-only training) | 0.835 |
+| Run B, Turkish claims (training data + 25% Turkish) | 0.818 |
+| **Run A, translate-test** (Turkish claim → English → Run A) | **0.855** |
+
+Paired bootstrap over claims ([`reports/verifier/run_b_significance.md`](reports/verifier/run_b_significance.md)):
+
+- English-only fine-tuning transfers to Turkish with a small but real gap (−2.9, 95% CI [−5.6, −0.4]).
+- Adding Turkish training data gave **no significant change** in either language (Turkish −1.7, CI [−4.4, +0.9]; English −1.6, CI [−4.0, +0.4]).
+- Translate-test beats Run B on Turkish (+3.7, CI [+0.5, +7.4]), at the cost of one extra model call per claim.
+
+A negative result, measured carefully: for this model, translating the claim is a better use of effort than translating training data.
+
+### 4. DPO (running)
+
+DPO on top of Run A, trained on the model family's **own held-out mistakes** (2,139 pairs; NEI → SUPPORTS is the largest group). Goal: fewer risky approvals without a significant drop in macro-F1.
+
+## Engineering decisions worth reading
+
+| decision | why |
+|---|---|
+| Claim-level paired bootstrap for every comparison | Examples sharing a claim are not independent; resampling claims gives honest CIs (±2–4 points on HealthVer dev, ±6–9 on SciFact dev). |
+| DPO pairs by cross-fitting | The SFT model has memorised its training set and makes almost no mistakes there. Two models trained on claim-disjoint halves label the half they never saw: 18.7% genuine errors. |
+| DPO loss written in-house (≈30 lines, tested) | Tokenisation, chat template and prompt masking are exactly those of SFT and inference; no dependency on a fast-moving trainer API. A regression test caught `transformers.Trainer` skipping gradient-accumulation scaling for models whose `forward` takes `**kwargs` (a silent 16× larger update). |
+| Translator from a different model family (TranslateGemma 12B vs Qwen verifier) | The verifier is not evaluated on its own phrasing. |
+| Translation QA in three layers | Automatic checks (hedges, numbers, length) flagged 26.6%; a modality-preserving second pass cut that to 9.1% (the translator systematically softened facts: "increases" → "may increase"); every Turkish dev/test claim was then reviewed. 133 corrections, including negation flips ("antibiotics **do** work" → "do **not** work") that would have reversed gold labels. |
+| JSON-schema-guided decoding, rationale before label | 100% parseable output; the label is conditioned on the evidence the model chose. |
+| Verifier reads the full abstract | Best sentence-level rationale selection reached F1 ≈ 0.5: too weak to filter evidence before the verifier. |
+| Free compute only | Development on a MacBook M1 (16 GB); GPU jobs as background Kaggle notebooks on 2× T4 ([`notebooks/kaggle/`](notebooks/kaggle/)), both GPUs used in parallel. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Data
+        SF[SciFact] --> U[unified schema]
+        HV[HealthVer] --> U
+        U --> TR[EN→TR translation<br/>checks + review]
+    end
+    subgraph Retrieval
+        Q[claim] --> BM[BM25] & DE[dense bge-m3]
+        BM & DE --> RRF[RRF fusion] --> RR[reranker]
+    end
+    subgraph Verifier
+        RR --> V[Qwen3.5-4B + LoRA<br/>SFT → DPO]
+        V --> J["{rationale ids, label}"]
+    end
+    subgraph Training
+        U --> SFT[SFT Run A / Run B]
+        SFT --> CF[cross-fitting<br/>held-out mistakes] --> DPO[DPO]
+    end
+    TR --> SFT
+    DPO --> V
+```
+
+Planned next: claim decomposition for full LLM answers, per-source verdicts with conflict detection (`CONFLICTING`), calibrated confidence with a human-review route, vLLM serving benchmarks (fp16 vs 4-bit AWQ, P50/P95), API and demo.
+
+## Limitations
+
+- **HealthVer splits share topics** (claim-disjoint, but every dev topic appears in train), so HealthVer scores are optimistic. SciFact results point the same way but its dev set is small (95 examples).
+- **Single seed** per training run.
+- **Turkish claims are machine translations.** Real user Turkish is noisier; the cross-lingual numbers are likely optimistic.
+- **Turkish translations were reviewed by an LLM (Claude, a third model family), not by a human annotator.** The Turkish train subset was only partly reviewed (~15% residual noise estimated from a random sample).
 
 ## Intended use
 
 Research and engineering demonstration. **Not a medical device** and not intended for diagnosis or treatment decisions.
 
-## Development
+## Reproduce
 
 ```bash
-uv sync
+uv sync --all-groups
+./scripts/download_data.sh
+uv run python scripts/prepare_data.py
+uv run python scripts/eval_retrieval.py            # retrieval table
+uv run python scripts/translate_claims.py --build-only   # Turkish splits from tracked translations
+uv run python scripts/significance.py --suite run_b
 uv run pytest
 ```
+
+Fine-tuning and vLLM evaluation run on Kaggle (2× T4): import a notebook from [`notebooks/kaggle/`](notebooks/kaggle/), enable GPU, internet and an `HF_TOKEN` secret, then *Save & Run All*. Every run writes its config-driven report to `reports/`.
