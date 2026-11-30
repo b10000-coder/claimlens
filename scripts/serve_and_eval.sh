@@ -5,6 +5,7 @@
 #   scripts/serve_and_eval.sh MODEL_ID CONFIG [extra `vllm serve` args...]
 # Env:
 #   PORT (8000)  GPU (0)  MAX_LEN (4096)  MAX_SEQS (64)  WAIT_S (1200)  PYTHON (python)
+#   AFTER_EVAL: optional shell command run while the server is still up (e.g. a benchmark)
 set -euo pipefail
 
 MODEL="$1"
@@ -64,3 +65,8 @@ if [ "$up" -ne 1 ]; then
 fi
 
 "$PYTHON" scripts/eval_verifier.py --config "$CONFIG"
+
+if [ -n "${AFTER_EVAL:-}" ]; then
+  echo "running while the server is up: $AFTER_EVAL"
+  VLLM_LOG="$LOG" bash -c "$AFTER_EVAL"
+fi

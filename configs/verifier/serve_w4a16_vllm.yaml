@@ -1,0 +1,18 @@
+# Serving study: Run A as w4a16. Accuracy on the English dev sets (latency: bench_serving.py).
+run_name: serve-sft-a-w4a16
+
+model:
+  base_url: http://localhost:8000/v1
+  model: claimlens-sft-a-w4a16
+  api_key: not-needed
+  temperature: 0.0
+  max_tokens: 128
+  response_format: json_schema
+  prompt_variant: sft
+  extra_body: {chat_template_kwargs: {enable_thinking: false}}
+  concurrency: 32
+  timeout_s: 600
+
+datasets:
+  - {name: healthver, split: dev}
+  - {name: scifact, split: dev}
