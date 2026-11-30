@@ -124,3 +124,12 @@ def test_document_verifier_applies_temperature_and_parses():
     assert raw.label == Label.SUPPORTS and raw.rationale_ids == [1]
     assert abs(raw.confidence - 0.8) < 1e-6
     assert 0.5 < soft.confidence < raw.confidence
+
+
+def test_match_claims_one_to_one():
+    from claimlens.pipeline.decompose import match_claims, token_f1
+
+    assert token_f1("A causes B", "a causes b") == 1.0
+    gold = ["Aspirin reduces fever.", "Vitamin D prevents fractures."]
+    pred = ["Vitamin D may prevent fractures.", "Aspirin reduces fever.", "Unrelated text here."]
+    assert match_claims(gold, pred) == [(0, 1), (1, 0)]

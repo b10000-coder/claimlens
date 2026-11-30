@@ -73,3 +73,35 @@ class Decomposer:
             extra_body=self.extra_body,
         )
         return parse_claims(resp.choices[0].message.content or "")
+
+
+# ---- evaluation helpers -------------------------------------------------------------------
+_TOKEN = re.compile(r"\w+")
+
+
+def token_f1(a: str, b: str) -> float:
+    ta, tb = _TOKEN.findall(a.lower()), _TOKEN.findall(b.lower())
+    if not ta or not tb:
+        return 0.0
+    common = sum(min(ta.count(t), tb.count(t)) for t in set(ta))
+    if common == 0:
+        return 0.0
+    p, r = common / len(tb), common / len(ta)
+    return 2 * p * r / (p + r)
+
+
+def match_claims(gold: list[str], pred: list[str], threshold: float = 0.6) -> list[tuple[int, int]]:
+    """Greedy one-to-one matching by token F1 (best pairs first); returns (gold_i, pred_j)."""
+    scored = sorted(
+        ((token_f1(g, p), i, j) for i, g in enumerate(gold) for j, p in enumerate(pred)),
+        reverse=True,
+    )
+    used_g, used_p, out = set(), set(), []
+    for f, i, j in scored:
+        if f < threshold:
+            break
+        if i not in used_g and j not in used_p:
+            used_g.add(i)
+            used_p.add(j)
+            out.append((i, j))
+    return sorted(out)
