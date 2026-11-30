@@ -76,3 +76,34 @@ def test_to_turkish_keeps_evidence_and_marks_language():
     (tr,) = to_turkish([_ex("Claim."), _ex("Missing.")], {"Claim.": "İddia."})
     assert (tr.claim, tr.lang, tr.evidence) == ("İddia.", "tr", ["evidence"])
     assert tr.example_id.endswith("-tr")
+
+
+def test_consistency_flags_can_and_related_are_not_false_alarms():
+    assert (
+        consistency_flags(
+            "Anthrax spores can be disposed of easily.",
+            "Antraks sporları kolayca bertaraf edilebilir.",
+        )
+        == []
+    )
+    assert (
+        consistency_flags(
+            "AMPK activation increases inflammation-related fibrosis.",
+            "AMPK aktivasyonu iltihapla ilişkili fibrozisi artırır.",
+        )
+        == []
+    )
+    assert consistency_flags("Masks can not help you.", "Maskeler yardımcı olamaz.") == []
+    assert "hedge_mismatch" in consistency_flags(
+        "5G networks facilitate the spread of the coronavirus.",
+        "5G ağları koronavirüsün yayılmasına katkıda bulunabilir.",
+    )
+
+
+def test_modality_instruction_goes_before_the_text():
+    from claimlens.data.translate import translation_messages
+
+    plain = translation_messages("Claim.")[0]["content"]
+    strict = translation_messages("Claim.", keep_modality=True)[0]["content"]
+    assert plain.endswith("\n\n\nClaim.") and strict.endswith("\n\n\nClaim.")
+    assert "degree of certainty" in strict and "degree of certainty" not in plain

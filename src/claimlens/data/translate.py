@@ -24,8 +24,21 @@ _NEGATION = re.compile(r"\b(not|no|never|without|none|neither|nor|cannot)\b|n't\
 _NUMBER = re.compile(r"\d")
 
 
-def translation_messages(text: str) -> list[dict[str, str]]:
-    return [{"role": "user", "content": TRANSLATION_PROMPT.format(text=text)}]
+# Appended for a second pass on claims whose certainty changed in translation.
+MODALITY_INSTRUCTION = (
+    "Keep exactly the same degree of certainty as the English. If the English states "
+    "something as a fact, the Turkish must also be a definite statement (for example "
+    "'increases' -> 'artırır', never 'artırabilir'). Use '-abilir' or 'olabilir' only where "
+    "the English has may, might, could or can. Do not soften or strengthen verbs (for "
+    "example 'prevents' -> 'önler', not 'riskini azaltabilir')."
+)
+
+
+def translation_messages(text: str, keep_modality: bool = False) -> list[dict[str, str]]:
+    prompt = TRANSLATION_PROMPT.format(text=text)
+    if keep_modality:
+        prompt = prompt.replace("Please translate", f"{MODALITY_INSTRUCTION} Please translate")
+    return [{"role": "user", "content": prompt}]
 
 
 def clean_translation(raw: str) -> str:
@@ -50,14 +63,17 @@ def risk_flags(english: str) -> list[str]:
 
 
 # -- consistency checks between EN claim and TR translation ----------------------------
-# Epistemic hedges only ("can" is left out: "can not help" -> "yardımcı olamaz" is ability).
+# Modal/epistemic markers. Turkish -(y)Abil- covers both possibility ("may") and ability
+# ("can"), so "can" counts on the English side; negative ability ("cannot" -> "olamaz")
+# does not, so "can not help" -> "olmayabilir" (a weakened negation) is still caught.
+# "associated"/"ilişkili" are left out: "inflammation-related" is also "ilişkili".
 _EN_EPISTEMIC = re.compile(
-    r"\b(may|might|could|suggests?|associated|likely|possibly|potential(ly)?|probably)\b", re.I
+    r"\b(may|might|could|can(?!\s*not\b|'t)|suggests?|likely|possibly|potential(ly)?"
+    r"|probably)\b",
+    re.I,
 )
 # Turkish potential mood (-(y)Abil-, -(y)AmAyAbil-) and hedging words.
-_TR_EPISTEMIC = re.compile(
-    r"(abil|ebil|mayabil|meyebil|muhtemel|olası|ilişkili|ihtimal|düşündür)", re.I
-)
+_TR_EPISTEMIC = re.compile(r"(abil|ebil|mayabil|meyebil|muhtemel|olası|ihtimal|düşündür)", re.I)
 _NUMBERS = re.compile(r"\d+(?:[.,]\d+)?")
 
 
