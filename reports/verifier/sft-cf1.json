@@ -1,0 +1,83 @@
+{
+  "healthver_f1/train": {
+    "n": 5310,
+    "SUPPORTS_precision": 0.8109947643979057,
+    "SUPPORTS_recall": 0.8217506631299735,
+    "SUPPORTS_f1": 0.8163372859025032,
+    "REFUTES_precision": 0.7303120356612184,
+    "REFUTES_recall": 0.7876602564102564,
+    "REFUTES_f1": 0.7579028527370855,
+    "NEI_precision": 0.8607594936708861,
+    "NEI_recall": 0.8121267799724391,
+    "NEI_f1": 0.8357362325691327,
+    "macro_f1": 0.8033254570695738,
+    "accuracy": 0.8097928436911488,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 1549,
+        "REFUTES": 162,
+        "NEI": 174
+      },
+      "REFUTES": {
+        "SUPPORTS": 153,
+        "REFUTES": 983,
+        "NEI": 112
+      },
+      "NEI": {
+        "SUPPORTS": 208,
+        "REFUTES": 201,
+        "NEI": 1768
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 5.38502399085179,
+    "latency_p50_s": 5.417450119000023,
+    "latency_p95_s": 6.2263476409998475
+  },
+  "scifact_f1/train": {
+    "n": 402,
+    "SUPPORTS_precision": 0.9119496855345912,
+    "SUPPORTS_recall": 0.8430232558139535,
+    "SUPPORTS_f1": 0.8761329305135952,
+    "REFUTES_precision": 0.8681318681318682,
+    "REFUTES_recall": 0.8681318681318682,
+    "REFUTES_f1": 0.8681318681318682,
+    "NEI_precision": 0.8421052631578947,
+    "NEI_recall": 0.920863309352518,
+    "NEI_f1": 0.8797250859106529,
+    "macro_f1": 0.8746632948520388,
+    "accuracy": 0.8756218905472637,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 145,
+        "REFUTES": 7,
+        "NEI": 20
+      },
+      "REFUTES": {
+        "SUPPORTS": 8,
+        "REFUTES": 79,
+        "NEI": 4
+      },
+      "NEI": {
+        "SUPPORTS": 6,
+        "REFUTES": 5,
+        "NEI": 128
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 13.583253320557212,
+    "latency_p50_s": 13.22600070200042,
+    "latency_p95_s": 19.219091820999893,
+    "rationale": {
+      "precision": 0.7855530474040632,
+      "recall": 0.7295597484276729,
+      "f1": 0.7565217391304346,
+      "hit_rate": 0.8669201520912547,
+      "full_recall_rate": 0.6501901140684411
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "healthver_f0/train": {
+    "n": 5280,
+    "SUPPORTS_precision": 0.7712791250594389,
+    "SUPPORTS_recall": 0.8550342646283605,
+    "SUPPORTS_f1": 0.8109999999999999,
+    "REFUTES_precision": 0.7305295950155763,
+    "REFUTES_recall": 0.8065348237317282,
+    "REFUTES_f1": 0.76665304454434,
+    "NEI_precision": 0.8975171685155837,
+    "NEI_recall": 0.7653153153153153,
+    "NEI_f1": 0.8261609530756138,
+    "macro_f1": 0.8012713325399846,
+    "accuracy": 0.8066287878787879,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 1622,
+        "REFUTES": 159,
+        "NEI": 116
+      },
+      "REFUTES": {
+        "SUPPORTS": 147,
+        "REFUTES": 938,
+        "NEI": 78
+      },
+      "NEI": {
+        "SUPPORTS": 334,
+        "REFUTES": 187,
+        "NEI": 1699
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 5.4966905086644005,
+    "latency_p50_s": 5.572934227000587,
+    "latency_p95_s": 6.274000051000257
+  },
+  "scifact_f0/train": {
+    "n": 422,
+    "SUPPORTS_precision": 0.8707865168539326,
+    "SUPPORTS_recall": 0.9117647058823529,
+    "SUPPORTS_f1": 0.8908045977011494,
+    "REFUTES_precision": 0.7659574468085106,
+    "REFUTES_recall": 0.8780487804878049,
+    "REFUTES_f1": 0.8181818181818182,
+    "NEI_precision": 0.9133333333333333,
+    "NEI_recall": 0.8058823529411765,
+    "NEI_f1": 0.85625,
+    "macro_f1": 0.8550788052943226,
+    "accuracy": 0.8625592417061612,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 155,
+        "REFUTES": 5,
+        "NEI": 10
+      },
+      "REFUTES": {
+        "SUPPORTS": 7,
+        "REFUTES": 72,
+        "NEI": 3
+      },
+      "NEI": {
+        "SUPPORTS": 16,
+        "REFUTES": 17,
+        "NEI": 137
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 13.668120128582963,
+    "latency_p50_s": 13.07530167799996,
+    "latency_p95_s": 20.04622486900007,
+    "rationale": {
+      "precision": 0.6937269372693727,
+      "recall": 0.8138528138528138,
+      "f1": 0.749003984063745,
+      "hit_rate": 0.9246031746031746,
+      "full_recall_rate": 0.7658730158730159
+    }
+  }
+}
