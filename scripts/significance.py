@@ -1,10 +1,11 @@
 """Is the difference between two verifier runs bigger than the noise?
 
 Pairs predictions by language-independent example id and runs a paired bootstrap that
-resamples claims. Writes reports/verifier/run_b_significance.md.
+resamples claims. Writes reports/verifier/{suite}_significance.md.
 
 Usage:
-    uv run python scripts/significance.py
+    uv run python scripts/significance.py --suite run_b
+    uv run python scripts/significance.py --suite dpo
 """
 
 from pathlib import Path
@@ -18,7 +19,8 @@ from claimlens.verifier.significance import base_id, paired_bootstrap
 
 # (question, run_a, dataset_a, run_b, dataset_b): delta = b - a
 A, AX, B = "sft-a-en-qwen35_4b", "sft-a-en-qwen35_4b-xling", "sft-b-entr-qwen35_4b"
-COMPARISONS = [
+D = "dpo-a-qwen35_4b"
+RUN_B = [
     (f"{ds}: does TR training hurt English?", A, ds, B, ds) for ds in ("healthver", "scifact")
 ] + [
     q
@@ -30,6 +32,11 @@ COMPARISONS = [
         (f"{ds}: language gap, Run A TR vs EN", A, ds, AX, f"{ds}_tr"),
     )
 ]
+DPO = [(f"{ds}: DPO vs Run A", A, ds, D, ds) for ds in ("healthver", "scifact")] + [
+    (f"{ds}: TR, DPO vs Run A", AX, f"{ds}_tr", D, f"{ds}_tr") for ds in ("healthver", "scifact")
+]
+SUITES = {"run_b": RUN_B, "dpo": DPO}
+NEI_TO_SUP = (Label.NEI, Label.SUPPORTS)
 
 
 def predictions(run: str, dataset: str, split: str, data_dir: Path, pred_dir: Path) -> dict:
@@ -43,21 +50,23 @@ def predictions(run: str, dataset: str, split: str, data_dir: Path, pred_dir: Pa
 
 
 def main(
+    suite: str = "run_b",
     data_dir: Path = Path("data/processed"),
     pred_dir: Path = Path("outputs/predictions"),
-    out: Path = Path("reports/verifier/run_b_significance.md"),
+    reports_dir: Path = Path("reports/verifier"),
     split: str = "dev",
     n_boot: int = 2000,
 ) -> None:
     lines = [
-        "# Run B significance (paired bootstrap over claims, 95% CI)",
+        f"# {suite} significance (paired bootstrap over claims, 95% CI)",
         "",
         "Delta = macro-F1(b) - macro-F1(a). Claims, not evidence pairs, are resampled.",
+        "NEI→SUP: evidence was insufficient but the model said SUPPORTS (the riskiest error).",
         "",
-        "| question | a | b | delta | 95% CI | p | claims |",
-        "|---|---|---|---|---|---|---|",
+        "| question | a | b | delta | 95% CI | p | claims | NEI→SUP a | NEI→SUP b |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
-    for question, run_a, ds_a, run_b, ds_b in COMPARISONS:
+    for question, run_a, ds_a, run_b, ds_b in SUITES[suite]:
         pa = predictions(run_a, ds_a, split, data_dir, pred_dir)
         pb = predictions(run_b, ds_b, split, data_dir, pred_dir)
         en = {
@@ -74,11 +83,13 @@ def main(
         )
         row = (
             f"| {question} | {run_a} · {ds_a} | {run_b} · {ds_b} | {r['delta']:+.3f} | "
-            f"[{r['ci_low']:+.3f}, {r['ci_high']:+.3f}] | {r['p_value']:.2f} | {r['n_clusters']} |"
+            f"[{r['ci_low']:+.3f}, {r['ci_high']:+.3f}] | {r['p_value']:.2f} | {r['n_clusters']} | "
+            f"{sum(pa[i] == NEI_TO_SUP for i in ids)} | {sum(pb[i] == NEI_TO_SUP for i in ids)} |"
         )
         lines.append(row)
         print(row)
     lines += ["", "p < 0.05 and a CI that excludes 0: the difference is unlikely to be noise.", ""]
+    out = reports_dir / f"{suite}_significance.md"
     out.write_text("\n".join(lines))
     print(f"written to {out}")
 

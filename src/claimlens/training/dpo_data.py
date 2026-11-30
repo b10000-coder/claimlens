@@ -11,7 +11,7 @@ import json
 from collections.abc import Iterable, Sequence
 
 from claimlens.data.schema import Label, VerificationExample
-from claimlens.training.sft_data import target_json
+from claimlens.training.sft_data import target_json, tokenize_example
 from claimlens.verifier.parse import parse_verdict
 
 
@@ -51,3 +51,43 @@ def build_pairs(examples: Iterable[VerificationExample], raw_by_id: dict[str, st
             }
         )
     return pairs
+
+
+def tokenize_pair(tokenizer, pair: dict, chat_kwargs: dict, max_length: int) -> dict | None:
+    """Chosen and rejected sequences with the prompt masked, or None if either is too long."""
+    ex = VerificationExample.model_validate(pair["example"])
+    chosen = tokenize_example(tokenizer, ex, chat_kwargs, max_length, answer=pair["chosen"])
+    rejected = tokenize_example(tokenizer, ex, chat_kwargs, max_length, answer=pair["rejected"])
+    if chosen is None or rejected is None:
+        return None
+    return {
+        "chosen_input_ids": chosen["input_ids"],
+        "chosen_labels": chosen["labels"],
+        "rejected_input_ids": rejected["input_ids"],
+        "rejected_labels": rejected["labels"],
+        "error": pair["error"],
+    }
+
+
+def collate_pairs(rows: Sequence[dict], pad_id: int) -> dict:
+    """Stack [chosen_1..chosen_B, rejected_1..rejected_B], right-padded to one length."""
+    import torch
+
+    seqs = [(r["chosen_input_ids"], r["chosen_labels"]) for r in rows]
+    seqs += [(r["rejected_input_ids"], r["rejected_labels"]) for r in rows]
+    width = max(len(ids) for ids, _ in seqs)
+    input_ids, labels, attention = [], [], []
+    for ids, lab in seqs:
+        pad = width - len(ids)
+        input_ids.append(ids + [pad_id] * pad)
+        labels.append(lab + [-100] * pad)
+        attention.append([1] * len(ids) + [0] * pad)
+    batch = {
+        "input_ids": torch.tensor(input_ids),
+        "labels": torch.tensor(labels),
+        "attention_mask": torch.tensor(attention),
+    }
+    if all("ref_chosen" in r for r in rows):
+        batch["ref_chosen"] = torch.tensor([r["ref_chosen"] for r in rows])
+        batch["ref_rejected"] = torch.tensor([r["ref_rejected"] for r in rows])
+    return batch

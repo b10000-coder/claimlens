@@ -1,0 +1,40 @@
+# DPO on top of Run A: fresh LoRA on the merged SFT model; reference = Run A itself.
+# Pairs are Run A-recipe models' own held-out mistakes (cross-fitting, resources/dpo/).
+run_name: dpo-a-qwen35_4b
+seed: 42
+
+model:
+  name: /tmp/sft-a-merged  # merged by the notebook from the SFT-A adapter
+  max_seq_length: 1024
+  load_in_4bit: false
+  load_in_16bit: true
+
+chat_kwargs: {enable_thinking: false}
+
+lora:
+  r: 16
+  lora_alpha: 16
+  lora_dropout: 0.0
+  bias: none
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+data:
+  pairs: resources/dpo/pairs.jsonl
+  max_length: 1024
+  val_fraction: 0.1  # claims held out to check that the preference generalises
+
+dpo:
+  beta: 0.1
+  rpo_alpha: 0.5  # NLL on the chosen answer: stops DPO from lowering both log-probs
+
+train:
+  per_device_train_batch_size: 1  # one pair = two sequences
+  gradient_accumulation_steps: 16
+  learning_rate: 1.0e-5
+  warmup_steps: 10
+  num_train_epochs: 2
+  lr_scheduler_type: linear
+  optim: adamw_8bit
+
+save_adapter: true
+merge_to: /tmp/dpo-a-merged

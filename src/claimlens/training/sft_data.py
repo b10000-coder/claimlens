@@ -39,15 +39,19 @@ def mix_examples(
 
 
 def prompt_and_completion(
-    tokenizer: Any, ex: VerificationExample, chat_kwargs: dict[str, Any]
+    tokenizer: Any,
+    ex: VerificationExample,
+    chat_kwargs: dict[str, Any],
+    answer: str | None = None,
 ) -> tuple[str, str]:
     """Render (prompt, completion) strings with the model's chat template.
 
     The completion is taken as the suffix of the full conversation after the
     generation prompt, so it ends with the template's own end-of-turn tokens.
+    `answer` defaults to the gold target (DPO passes the rejected answer too).
     """
     messages = build_messages(ex.claim, ex.evidence, PROMPT_VARIANT)
-    answer = target_json(ex)
+    answer = target_json(ex) if answer is None else answer
     prompt = tokenizer.apply_chat_template(
         messages, tokenize=False, add_generation_prompt=True, **chat_kwargs
     )
@@ -68,12 +72,13 @@ def tokenize_example(
     ex: VerificationExample,
     chat_kwargs: dict[str, Any],
     max_length: int,
+    answer: str | None = None,
 ) -> dict[str, list[int]] | None:
     """input_ids / attention_mask / labels with the prompt masked out (-100).
 
     Returns None if the example does not fit: truncating would cut the answer.
     """
-    prompt, completion = prompt_and_completion(tokenizer, ex, chat_kwargs)
+    prompt, completion = prompt_and_completion(tokenizer, ex, chat_kwargs, answer)
     p_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
     c_ids = tokenizer(completion, add_special_tokens=False)["input_ids"]
     if len(p_ids) + len(c_ids) > max_length:
