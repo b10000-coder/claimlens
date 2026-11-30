@@ -1,0 +1,20 @@
+# Run B (EN + TR SFT) on English and Turkish dev splits.
+run_name: sft-b-entr-qwen35_4b
+
+model:
+  base_url: http://localhost:8000/v1
+  model: claimlens-sft-b
+  api_key: not-needed
+  temperature: 0.0
+  max_tokens: 128
+  response_format: json_schema
+  prompt_variant: sft
+  extra_body: {chat_template_kwargs: {enable_thinking: false}}
+  concurrency: 32
+  timeout_s: 600
+
+datasets:
+  - {name: healthver, split: dev}
+  - {name: scifact, split: dev}
+  - {name: healthver_tr, split: dev}
+  - {name: scifact_tr, split: dev}
