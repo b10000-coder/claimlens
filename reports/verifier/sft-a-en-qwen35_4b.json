@@ -1,0 +1,83 @@
+{
+  "healthver/dev": {
+    "n": 1917,
+    "SUPPORTS_precision": 0.829981718464351,
+    "SUPPORTS_recall": 0.851782363977486,
+    "SUPPORTS_f1": 0.8407407407407408,
+    "REFUTES_precision": 0.8097560975609757,
+    "REFUTES_recall": 0.8491048593350383,
+    "REFUTES_f1": 0.82896379525593,
+    "NEI_precision": 0.9364583333333333,
+    "NEI_recall": 0.905337361530715,
+    "NEI_f1": 0.9206349206349206,
+    "macro_f1": 0.8634464855438638,
+    "accuracy": 0.8789775691184142,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 454,
+        "REFUTES": 44,
+        "NEI": 35
+      },
+      "REFUTES": {
+        "SUPPORTS": 33,
+        "REFUTES": 332,
+        "NEI": 26
+      },
+      "NEI": {
+        "SUPPORTS": 60,
+        "REFUTES": 34,
+        "NEI": 899
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 5.641725875373506,
+    "latency_p50_s": 5.631159725000543,
+    "latency_p95_s": 6.675520761000371
+  },
+  "scifact/dev": {
+    "n": 95,
+    "SUPPORTS_precision": 0.7333333333333333,
+    "SUPPORTS_recall": 0.7857142857142857,
+    "SUPPORTS_f1": 0.7586206896551724,
+    "REFUTES_precision": 0.8,
+    "REFUTES_recall": 0.7619047619047619,
+    "REFUTES_f1": 0.7804878048780488,
+    "NEI_precision": 0.8444444444444444,
+    "NEI_recall": 0.8260869565217391,
+    "NEI_f1": 0.8351648351648352,
+    "macro_f1": 0.7914244432326855,
+    "accuracy": 0.8,
+    "confusion": {
+      "SUPPORTS": {
+        "SUPPORTS": 22,
+        "REFUTES": 1,
+        "NEI": 5
+      },
+      "REFUTES": {
+        "SUPPORTS": 3,
+        "REFUTES": 16,
+        "NEI": 2
+      },
+      "NEI": {
+        "SUPPORTS": 5,
+        "REFUTES": 3,
+        "NEI": 38
+      }
+    },
+    "status_ok": 1.0,
+    "status_recovered": 0.0,
+    "status_failed": 0.0,
+    "latency_mean_s": 13.00136246710524,
+    "latency_p50_s": 12.37197472600019,
+    "latency_p95_s": 21.513303724999787,
+    "rationale": {
+      "precision": 0.8823529411764706,
+      "recall": 0.6976744186046512,
+      "f1": 0.7792207792207793,
+      "hit_rate": 0.8367346938775511,
+      "full_recall_rate": 0.673469387755102
+    }
+  }
+}

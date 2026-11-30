@@ -33,7 +33,7 @@ def main(
             print(f"missing: {path}")
 
     datasets = sorted({ds for r in reports.values() for ds in r})
-    lines = ["# Zero-shot verifier comparison", ""]
+    lines = ["# Verifier comparison", ""]
     for ds in datasets:
         lines += [
             f"### {ds}",
