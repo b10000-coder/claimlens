@@ -1,0 +1,23 @@
+# Final, one-time evaluation on the held-out test sets. Everything is frozen beforehand:
+# Run A served as W8A8, calibration from dev (resources/calibration/sft-a-w8a8.json),
+# aggregation tau = 0, top-3 retrieval. Nothing is tuned after seeing these numbers.
+run_name: final-test-w8a8
+
+model:
+  base_url: http://localhost:8000/v1
+  model: claimlens-sft-a-w8a8
+  api_key: not-needed
+  temperature: 0.0
+  max_tokens: 128
+  response_format: json_schema
+  prompt_variant: sft
+  extra_body: {chat_template_kwargs: {enable_thinking: false}}
+  concurrency: 32
+  timeout_s: 600
+  top_logprobs: 20
+
+datasets:
+  - {name: healthver, split: test}
+  - {name: scifact, split: test}
+  - {name: healthver_tr, split: test}
+  - {name: scifact_tr, split: test}

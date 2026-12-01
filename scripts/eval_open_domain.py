@@ -49,9 +49,9 @@ def pct(values: list[float], q: float) -> float:
     return s[min(len(s) - 1, round(q * (len(s) - 1)))]
 
 
-def load_claims(data_dir: Path) -> list[dict]:
+def load_claims(data_dir: Path, split: str = "dev") -> list[dict]:
     claims: dict[str, dict] = defaultdict(lambda: {"docs": {}})
-    for ex in load_examples(data_dir, "scifact", "dev"):
+    for ex in load_examples(data_dir, "scifact", split):
         c = claims[ex.claim_id]
         c["claim"] = ex.claim
         c["docs"][ex.doc_id] = ex.label
@@ -86,11 +86,12 @@ def main(
     data_dir: Path = Path("data/processed"),
     out_dir: Path = Path("reports/pipeline"),
     skip_decomposition: bool = False,
+    split: str = "dev",
 ) -> None:
     cfg = yaml.safe_load(config.read_text())
     out_dir.mkdir(parents=True, exist_ok=True)
     corpus = {d.doc_id: d for d in read_jsonl(data_dir / "scifact" / "corpus.jsonl", Document)}
-    claims = load_claims(data_dir)
+    claims = load_claims(data_dir, split)
     gold = [c["gold"] for c in claims]
     print(f"{len(claims)} claims, gold: " + ", ".join(f"{g} {gold.count(g)}" for g in set(gold)))
 
@@ -137,7 +138,7 @@ def main(
         recall[k] = sum(hit) / len(hit)
 
     lines = [
-        "# Full pipeline on SciFact dev: oracle vs retrieved evidence",
+        f"# Full pipeline on SciFact {split}: oracle vs retrieved evidence",
         "",
         f"{len(claims)} claims (gold: "
         + ", ".join(f"{g} {gold.count(g)}" for g in LABELS3 + ["CONFLICTING"] if g in gold)
@@ -148,7 +149,7 @@ def main(
         "abstract label F1 (P / R) | CONFLICTING predicted |",
         "|---|---|---|---|---|---|",
     ]
-    report: dict = {"n_claims": len(claims), "index_s": index_s, "systems": {}}
+    report: dict = {"split": split, "n_claims": len(claims), "index_s": index_s, "systems": {}}
     for name, pred in systems.items():
         mf = macro_f1(gold, pred, LABELS3)
         k = int(name.split("-")[1]) if name != "oracle" else None
