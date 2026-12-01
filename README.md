@@ -12,7 +12,7 @@ It is a verification component, not a chatbot: a claim or a full answer in, one 
 {"rationale": [2, 5], "label": "REFUTES"}
 ```
 
-> **Status:** research prototype. Verifier, pipeline, calibration, serving and demo are done; the held-out test sets are still untouched (final evaluation next). See [ROADMAP.md](ROADMAP.md).
+> **Status:** complete research prototype; the final numbers on the held-out test sets are below. See [ROADMAP.md](ROADMAP.md).
 
 ## Demo
 
@@ -30,7 +30,47 @@ A live run on Kaggle (2× T4): the W8A8 verifier on one GPU, the decomposer and 
 - Small models fail at the format before they fail at the task: unparseable output, rationales that don't exist, "thinking" modes that add 10 s per claim.
 - Evaluation is easy to get wrong. HealthVer pairs each claim with ~8 evidence passages, so 1,917 dev examples are only 230 independent claims; naive confidence intervals are far too narrow.
 
-## Results so far (dev sets; test sets stay untouched until the final model)
+## Final results (held-out test sets)
+
+Run once at the end, with every setting frozen on dev: Run A served as W8A8, calibration temperature 4.48, review threshold 0.644, aggregation tau = 0, top-3 retrieval. Nothing was changed after seeing these numbers. Full report: [`reports/final_test.md`](reports/final_test.md).
+
+| | dev | test (95% CI over claims) |
+|---|---|---|
+| Verifier macro-F1, HealthVer | 0.862 | **0.838** [0.799, 0.874] |
+| Verifier macro-F1, SciFact | 0.802 | **0.840** [0.794, 0.881] |
+| Verifier macro-F1, HealthVer with Turkish claims | – | 0.824 [0.786, 0.861] |
+| Verifier macro-F1, SciFact with Turkish claims | – | 0.777 [0.722, 0.824] |
+| `CONFLICTING` detection P / R, HealthVer claims | 0.78 / 0.78 | **0.84 / 0.83** |
+| Full pipeline claim macro-F1, SciFact, top-3 retrieval (oracle evidence) | 0.777 (0.780) | **0.808** (0.827) |
+| Latency per claim, P50 / P95 | – | 3.48 s / 4.29 s |
+
+Routing with the threshold chosen on dev:
+
+| claims | auto-answered | accuracy: all → auto-answered | NEI→SUPPORTS approvals: all → auto-answered | AUROC |
+|---|---|---|---|---|
+| English, dev | 80% | 0.874 → 0.922 | 65 → 37 | 0.746 |
+| English, test | 78% | 0.843 → 0.880 | 72 → 37 | 0.643 |
+| Turkish, test | 71% | 0.823 → 0.870 | 93 → 42 | 0.648 |
+
+**What held up on test:**
+- The dev threshold transfers: it auto-answers 78% of test claims, against an 80% target.
+- Risky approvals are halved in both languages.
+- Claim-level aggregation beats majority vote by +0.29 [+0.24, +0.33].
+- Retrieval at top-3 costs no significant claim-level F1: −0.019 [−0.054, +0.014]. Top-5 does: −0.032 [−0.064, −0.001].
+
+**What was weaker:**
+- Confidence separates right from wrong verdicts less well on test than on dev (AUROC 0.64 vs 0.75).
+- Temperature scaling barely improves calibration on test (ECE 0.122 → 0.118).
+- The review route still helps, but by less than dev suggested.
+
+**What did not transfer:** top-3 was best for abstract-level F1 on dev; on test top-1 is (0.687 vs 0.636).
+
+**Other notes:**
+- HealthVer test is 2.4 points below dev.
+- SciFact dev (95 pairs) was too small to estimate SciFact well.
+- Turkish claims are auto-answered less often (71% vs 78%), the safe direction.
+
+## Development results (dev sets)
 
 ### 1. Retrieval: SciFact, evidence-level relevance
 

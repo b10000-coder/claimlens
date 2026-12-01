@@ -176,3 +176,6 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 ├── tests/
 └── .github/workflows/
 ```
+
+## Final evaluation
+- [x] One-time evaluation on the held-out test sets with all settings frozen on dev (`reports/final_test.md`)
