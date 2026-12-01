@@ -12,6 +12,8 @@ Given a health claim, or a whole LLM answer, ClaimLens:
 4. Combines these into one verdict per claim, using **conflicting** when the sources disagree.
 5. Sends verdicts it is unsure about to a human.
 
+![ClaimLens demo: single claims, a decomposed answer and a Turkish claim](assets/demo.gif)
+
 Every verdict points to the exact evidence sentences behind it. Claims can be English or Turkish; the evidence stays English.
 
 It is a verification component, not a chatbot. One claim's report from the demo (shortened):
@@ -34,11 +36,9 @@ It is a verification component, not a chatbot. One claim's report from the demo 
 
 > **Status:** complete research prototype; the final numbers on the held-out test sets are below. See [ROADMAP.md](ROADMAP.md).
 
-## Demo
+## What the demo shows
 
-![ClaimLens demo: single claims, a decomposed answer and a Turkish claim](assets/demo.gif)
-
-A live run on Kaggle (2× T4): the W8A8 verifier on one GPU, the decomposer and retrieval on the other, and a FastAPI service behind a Gradio UI. What the recording shows:
+A live run on Kaggle (2× T4): the W8A8 verifier on one GPU, the decomposer and retrieval on the other, and a FastAPI service behind a Gradio UI. What the recording at the top shows:
 
 - **A decomposed answer.** "Statins lower LDL cholesterol. They may also reduce the risk of heart attacks, and taking them at night is required for them to work." becomes three claims. The heart-attack claim is SUPPORTED by an RCT meta-analysis (0.83), and the hedge "may" survives decomposition. The planted false claim about taking statins at night gets NEI: no abstract supports it.
 - **Turkish.** "D vitamini takviyesi yaşlılarda kırık riskini azaltır." retrieves the same English abstracts as its English version and gets the same verdict (0.72 vs 0.71).
