@@ -51,9 +51,12 @@ class ReviewQueue:
             dict(zip(("id", "claim", "model_label", "confidence"), r, strict=True)) for r in rows
         ]
 
-    def resolve(self, review_id: int, label: str) -> None:
-        self.conn.execute(
-            "UPDATE reviews SET status = 'resolved', reviewer_label = ? WHERE id = ?",
+    def resolve(self, review_id: int, label: str) -> bool:
+        """Record the reviewer's label; False if there is no such pending review."""
+        cur = self.conn.execute(
+            "UPDATE reviews SET status = 'resolved', reviewer_label = ? "
+            "WHERE id = ? AND status = 'pending'",
             (label, review_id),
         )
         self.conn.commit()
+        return cur.rowcount == 1

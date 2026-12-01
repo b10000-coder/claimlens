@@ -91,7 +91,9 @@ def main(
     report, lines = {}, ["# Calibration and selective prediction (dev)", ""]
     run_list = [r.strip() for r in runs.split(",") if r.strip()]
     for run in run_list:
-        en, tr = load(run, EN, data_dir, pred_dir), load(run, TR, data_dir, pred_dir)
+        en = load(run, EN, data_dir, pred_dir)
+        has_tr = all((pred_dir / run / f"{ds}_dev.jsonl").exists() for ds in TR)
+        tr = load(run, TR, data_dir, pred_dir) if has_tr else en  # placeholder, not reported
         have = [r for r in en if r["probs"]]
         agree = sum(max(r["probs"], key=r["probs"].get) == r["pred"] for r in have) / len(have)
 
@@ -126,6 +128,7 @@ def main(
         raw_tr = summary(tr, calibrated(tr, 1.0))
         cal_tr = summary(tr, calibrated(tr, t_all))
         report[run] = {
+            "turkish_evaluated": has_tr,
             "logprob_coverage": len(have) / len(en),
             "argmax_agrees_with_output": agree,
             "temperature_folds": temps,
@@ -153,9 +156,13 @@ def main(
             f"| English (cross-fitted calibrators) | {raw_en['ece']['ece']:.3f} | "
             f"{cal_en['ece']['ece']:.3f} | {report[run]['en_ece_isotonic']:.3f} | "
             f"{report[run]['en_auroc']:.3f} |",
-            f"| Turkish (English calibrators unchanged) | {raw_tr['ece']['ece']:.3f} | "
-            f"{cal_tr['ece']['ece']:.3f} | {report[run]['tr_ece_isotonic_en_fit']:.3f} | "
-            f"{report[run]['tr_auroc']:.3f} |",
+            (
+                f"| Turkish (English calibrators unchanged) | {raw_tr['ece']['ece']:.3f} | "
+                f"{cal_tr['ece']['ece']:.3f} | {report[run]['tr_ece_isotonic_en_fit']:.3f} | "
+                f"{report[run]['tr_auroc']:.3f} |"
+                if has_tr
+                else "| Turkish | not run | | | |"
+            ),
             "",
             "AUROC: how well confidence separates correct from wrong verdicts (0.5 = no signal);",
             "it decides how useful the review route is. ECE: how far the stated confidence is",

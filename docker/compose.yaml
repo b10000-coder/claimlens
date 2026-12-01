@@ -1,0 +1,37 @@
+# Full stack on one machine with an NVIDIA GPU (>= 24 GB for both models, or two GPUs).
+# MODELS_DIR must contain sft-a-w8a8/ and qwen35-4b-w8a8/ (output of notebooks/kaggle/08).
+#   MODELS_DIR=/path/to/models docker compose -f docker/compose.yaml up
+# Not tested end to end: the project's GPU work ran on Kaggle, where Docker is unavailable.
+services:
+  verifier:
+    image: vllm/vllm-openai:latest
+    command: >
+      --model /models/sft-a-w8a8 --served-model-name claimlens-sft-a-w8a8
+      --max-model-len 4096 --max-num-seqs 64 --gpu-memory-utilization 0.45
+    volumes: ["${MODELS_DIR}:/models:ro"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+  decomposer:
+    image: vllm/vllm-openai:latest
+    command: >
+      --model /models/qwen35-4b-w8a8 --served-model-name qwen35-4b-w8a8
+      --max-model-len 2048 --max-num-seqs 4 --gpu-memory-utilization 0.40
+      --limit-mm-per-prompt '{"image": 0, "video": 0}'
+    volumes: ["${MODELS_DIR}:/models:ro"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+  api:
+    build: {context: .., dockerfile: docker/Dockerfile.api}
+    environment:
+      CLAIMLENS_VERIFIER_URL: http://verifier:8000/v1
+      CLAIMLENS_DECOMPOSER_URL: http://decomposer:8000/v1
+    ports: ["8080:8080"]
+    depends_on: [verifier, decomposer]
+    volumes: ["claimlens-cache:/app/data/cache", "claimlens-outputs:/app/outputs"]
+volumes:
+  claimlens-cache:
+  claimlens-outputs:

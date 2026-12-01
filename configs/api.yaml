@@ -1,0 +1,35 @@
+# API serving config. Expects the two vLLM servers from notebooks/kaggle/09_demo.ipynb
+# (or docker compose): verifier on :8000, decomposer on :8001.
+verifier:
+  base_url: http://localhost:8000/v1
+  model: claimlens-sft-a-w8a8
+  api_key: not-needed
+  temperature: 0.0
+  max_tokens: 128
+  response_format: json_schema
+  prompt_variant: sft
+  extra_body: {chat_template_kwargs: {enable_thinking: false}}
+  concurrency: 16
+  timeout_s: 120
+  top_logprobs: 20
+
+decomposer:
+  base_url: http://localhost:8001/v1
+  model: qwen35-4b-w8a8
+  max_tokens: 512
+  timeout_s: 120
+  extra_body: {chat_template_kwargs: {enable_thinking: false}}
+
+# Re-fitted on the served W8A8 model (reports/calibration_w8a8.md). Claims whose confidence
+# is below the threshold for this coverage go to human review (80%: dev accuracy 0.874 -> 0.922).
+calibration:
+  file: resources/calibration/sft-a-w8a8.json
+  coverage: 0.8
+
+corpus: data/processed/scifact/corpus.jsonl
+retrieval:
+  config: configs/retrieval.yaml
+  name: hybrid_rerank
+
+pipeline: {top_k: 3, tau: 0.0, review_conflicting: true}
+review_queue: outputs/review_queue.sqlite
