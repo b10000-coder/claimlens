@@ -44,6 +44,22 @@ A live run on Kaggle (2× T4): the W8A8 verifier on one GPU, the decomposer and 
 - **Turkish.** "D vitamini takviyesi yaşlılarda kırık riskini azaltır." retrieves the same English abstracts as its English version and gets the same verdict (0.72 vs 0.71).
 - **A risky approval, shown on purpose.** "Vitamin D supplementation reduces the risk of fractures in older adults" is SUPPORTED at 0.71, just above the review threshold (0.64), on indirect evidence: a study that estimates optimal intake, and a correlation in postmenopausal women. Calibrated routing halves such approvals on dev and on test; it does not remove them. Likewise, "Statins lower LDL cholesterol" is supported by a gallstone abstract, because the 5,183-abstract corpus has no direct one.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    IN["claim or LLM answer<br/>(EN / TR)"] --> D["decompose<br/>Qwen3.5-4B W8A8<br/>(sentence fallback)"]
+    D --> R["retrieve top-3<br/>BM25 + bge-m3 → RRF<br/>→ bge-reranker"]
+    R --> V["verify each abstract<br/>Qwen3.5-4B + LoRA, W8A8 on vLLM<br/>{rationale ids, label} + log-probs"]
+    V --> A["aggregate per claim<br/>SUPPORTS / REFUTES /<br/>CONFLICTING / NEI"]
+    A --> C["confidence<br/>(temperature-scaled)"]
+    C --> RT{"route"}
+    RT -->|"confident"| OUT["report<br/>(FastAPI /verify)"]
+    RT -->|"low confidence<br/>or CONFLICTING"| Q["human review queue<br/>(SQLite)"]
+```
+
+Offline: SciFact + HealthVer → unified schema → EN→TR translation with checks and review → SFT (Run A; Run B with Turkish) → cross-fitted DPO pairs → DPO (evaluated, not used) → calibration → quantization. The graph is LangGraph; each stage is a plain function, timed per request.
+
 ## Why this is hard
 
 - A model that says "supported" whenever the topic matches looks good on easy data and is dangerous in practice. The costly error is **NEI → SUPPORTS**: approving a claim the evidence does not back.
@@ -259,22 +275,6 @@ Each response also includes per-stage timings. `GET /reviews` lists the human-re
 
 - **Run it:** [`notebooks/kaggle/09_demo.ipynb`](notebooks/kaggle/09_demo.ipynb). It starts both vLLM servers, the API and the Gradio UI with a public link. Its input is the models built by notebook 08.
 - [`docker/compose.yaml`](docker/compose.yaml) describes the same stack on one GPU machine. It is **untested**, because Kaggle has no Docker.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    IN["claim or LLM answer<br/>(EN / TR)"] --> D["decompose<br/>Qwen3.5-4B W8A8<br/>(sentence fallback)"]
-    D --> R["retrieve top-3<br/>BM25 + bge-m3 → RRF<br/>→ bge-reranker"]
-    R --> V["verify each abstract<br/>Qwen3.5-4B + LoRA, W8A8 on vLLM<br/>{rationale ids, label} + log-probs"]
-    V --> A["aggregate per claim<br/>SUPPORTS / REFUTES /<br/>CONFLICTING / NEI"]
-    A --> C["confidence<br/>(temperature-scaled)"]
-    C --> RT{"route"}
-    RT -->|"confident"| OUT["report<br/>(FastAPI /verify)"]
-    RT -->|"low confidence<br/>or CONFLICTING"| Q["human review queue<br/>(SQLite)"]
-```
-
-Offline: SciFact + HealthVer → unified schema → EN→TR translation with checks and review → SFT (Run A; Run B with Turkish) → cross-fitted DPO pairs → DPO (evaluated, not used) → calibration → quantization. The graph is LangGraph; each stage is a plain function, timed per request.
 
 ## Limitations
 
