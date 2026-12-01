@@ -8,6 +8,11 @@ also applied unchanged to Turkish claims, to see whether calibration transfers.
 
 Usage:
     uv run python scripts/calibrate.py
+    uv run python scripts/calibrate.py --runs sft-a-w8a8-cal --out reports/calibration_w8a8.md \
+        --export resources/calibration/sft-a-w8a8.json
+
+--export writes what serving needs for the served run: the temperature fit on all English dev
+claims and the confidence threshold for each coverage (computed with that temperature).
 """
 
 import json
@@ -29,7 +34,7 @@ from claimlens.verifier.evaluate import RawStore, load_examples
 from claimlens.verifier.metrics import classification_metrics
 from claimlens.verifier.parse import parse_verdict
 
-RUNS = ["sft-a-en-qwen35_4b-cal", "dpo-a-qwen35_4b-cal"]
+RUNS = "sft-a-en-qwen35_4b-cal,dpo-a-qwen35_4b-cal"
 EN, TR = ["healthver", "scifact"], ["healthver_tr", "scifact_tr"]
 COVERAGES = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5]
 
@@ -79,9 +84,13 @@ def main(
     data_dir: Path = Path("data/processed"),
     pred_dir: Path = Path("outputs/predictions"),
     out: Path = Path("reports/calibration.md"),
+    runs: str = RUNS,
+    export: Path | None = None,
+    default_coverage: float = 0.8,
 ) -> None:
     report, lines = {}, ["# Calibration and selective prediction (dev)", ""]
-    for run in RUNS:
+    run_list = [r.strip() for r in runs.split(",") if r.strip()]
+    for run in run_list:
         en, tr = load(run, EN, data_dir, pred_dir), load(run, TR, data_dir, pred_dir)
         have = [r for r in en if r["probs"]]
         agree = sum(max(r["probs"], key=r["probs"].get) == r["pred"] for r in have) / len(have)
@@ -179,6 +188,24 @@ def main(
                 f"{b['confidence']:.3f} | {b['accuracy']:.3f} |"
             )
         lines.append("")
+
+    if export is not None:
+        run = run_list[0]
+        en = load(run, EN, data_dir, pred_dir)
+        t = report[run]["temperature_all_en"]
+        rc = summary(en, calibrated(en, t))["risk_coverage"]
+        serving = {
+            "run": run,
+            "temperature": t,
+            "default_coverage": default_coverage,
+            "thresholds": {f"{r['coverage']:.2f}": r["threshold"] for r in rc},
+            "accuracy_at_coverage": {f"{r['coverage']:.2f}": r["accuracy"] for r in rc},
+            "note": "Thresholds are per (claim, abstract) verdict on English dev; the pipeline "
+            "applies them to the claim confidence, which is the confidence of one such verdict.",
+        }
+        export.parent.mkdir(parents=True, exist_ok=True)
+        export.write_text(json.dumps(serving, indent=2) + "\n")
+        print(f"serving calibration written to {export}")
 
     out.write_text("\n".join(lines))
     out.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n")
