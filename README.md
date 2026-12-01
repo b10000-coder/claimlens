@@ -6,13 +6,23 @@
 
 Given a health claim and scientific evidence, ClaimLens decides whether the evidence **supports** it, **refutes** it, or is **not enough** to say (NEI), and it points to the exact evidence sentences behind the verdict. It works for English and Turkish claims (evidence stays English).
 
-It is a verification component, not a chatbot: one claim in, one structured verdict out.
+It is a verification component, not a chatbot: a claim or a full answer in, one structured verdict per atomic claim out, with a route to human review when it is not sure.
 
 ```json
 {"rationale": [2, 5], "label": "REFUTES"}
 ```
 
-> 🚧 Work in progress. Retrieval, verifier, Turkish, DPO and calibration experiments are done; the multi-agent pipeline, serving benchmarks and demo are next. See [ROADMAP.md](ROADMAP.md).
+> **Status:** research prototype. Verifier, pipeline, calibration, serving and demo are done; the held-out test sets are still untouched (final evaluation next). See [ROADMAP.md](ROADMAP.md).
+
+## Demo
+
+![ClaimLens demo: single claims, a decomposed answer and a Turkish claim](assets/demo.gif)
+
+A live run on Kaggle (2× T4): the W8A8 verifier on one GPU, the decomposer and retrieval on the other, and a FastAPI service behind a Gradio UI. What the recording shows:
+
+- **A decomposed answer.** "Statins lower LDL cholesterol. They may also reduce the risk of heart attacks, and taking them at night is required for them to work." becomes three claims. The heart-attack claim is SUPPORTED by an RCT meta-analysis (0.83), and the hedge "may" survives decomposition. The planted false claim about taking statins at night gets NEI: no abstract supports it.
+- **Turkish.** "D vitamini takviyesi yaşlılarda kırık riskini azaltır." retrieves the same English abstracts as its English version and gets the same verdict (0.72 vs 0.71).
+- **A risky approval, shown on purpose.** "Vitamin D supplementation reduces the risk of fractures in older adults" is SUPPORTED at 0.71, just above the review threshold (0.64), on indirect evidence: a study that estimates optimal intake, and a correlation in postmenopausal women. Calibrated routing halves such approvals on dev; it does not remove them. Likewise, "Statins lower LDL cholesterol" is supported by a gallstone abstract, because the 5,183-abstract corpus has no direct one.
 
 ## Why this is hard
 
@@ -165,7 +175,27 @@ Run A served with vLLM 0.34 on a single Tesla T4 (16 GB, `--dtype half`, up to 6
 | Claim verdict: any SUPPORTS / REFUTES abstract counts; both → `CONFLICTING` | Beats majority vote by 0.24 macro-F1 on HealthVer dev; a confidence threshold did not help, so it was dropped. |
 | `CONFLICTING` always goes to human review | Choosing between contradicting sources is a judgement call, not a model output. |
 | Decomposition never drops input | The model silently returned nothing for 5 of 60 paragraphs; the pipeline falls back to sentences and says so in the report. |
+| vLLM pinned; the UI in its own environment | `uv add fastapi` wrote a lower bound vLLM 0.34 cannot meet, and uv silently installed an older vLLM that could not load the Qwen3.5 tokenizer. Pinning turned the silent downgrade into a resolver error. |
 | Free compute only | Development on a MacBook M1 (16 GB); GPU jobs as background Kaggle notebooks on 2× T4 ([`notebooks/kaggle/`](notebooks/kaggle/)), both GPUs used in parallel. |
+
+## API and demo
+
+```bash
+curl -s localhost:8080/verify -H 'content-type: application/json' \
+  -d '{"text": "Statins lower LDL cholesterol. They may also reduce the risk of heart attacks.", "mode": "answer"}'
+```
+
+The response holds one report per atomic claim:
+
+- `label`: `SUPPORTS`, `REFUTES`, `CONFLICTING` or `NEI`.
+- `confidence`: temperature-scaled on the served model (`resources/calibration/sft-a-w8a8.json`).
+- `route`: `auto` or `human_review`. A claim goes to human review if its confidence is below the 80%-coverage threshold, or if its label is `CONFLICTING`.
+- The cited evidence sentences of each retrieved abstract.
+
+Each response also includes per-stage timings. `GET /reviews` lists the human-review queue (SQLite) and `POST /reviews/{id}` resolves an item.
+
+- **Run it:** [`notebooks/kaggle/09_demo.ipynb`](notebooks/kaggle/09_demo.ipynb). It starts both vLLM servers, the API and the Gradio UI with a public link. Its input is the models built by notebook 08.
+- [`docker/compose.yaml`](docker/compose.yaml) describes the same stack on one GPU machine. It is **untested**, because Kaggle has no Docker.
 
 ## Architecture
 
@@ -198,6 +228,7 @@ Planned next: the review route in the API response, API and demo.
 
 - **HealthVer splits share topics** (claim-disjoint, but every dev topic appears in train), so HealthVer scores are optimistic. SciFact results point the same way but its dev set is small (95 examples).
 - **Single seed** per training run.
+- **No input guardrails yet** beyond a length limit: no PII masking or prompt-injection filtering.
 - **Decomposition was tested only on synthetic paragraphs** (concatenated claims), and the open-domain set is small (81 claims).
 - **Calibration was fitted on the fp16 model.** The served W8A8 model's probabilities may shift; the temperature and routing threshold must be re-fitted on its outputs before use.
 - **Turkish claims are machine translations.** Real user Turkish is noisier; the cross-lingual numbers are likely optimistic.

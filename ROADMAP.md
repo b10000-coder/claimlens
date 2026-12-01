@@ -103,12 +103,12 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 **Done when:** latency table exists with hardware noted.
 
 ## Phase 10 — API & demo 🖥️
-- [ ] FastAPI `POST /verify` (claim or full answer), optional SSE progress stream
-- [ ] Reuse input guardrails (PII masking, injection blocking) from the retail project
-- [ ] Minimal Gradio demo (EN default, TR examples)
-- [ ] Docker compose: API + vLLM
+- [x] FastAPI `POST /verify` (claim or full answer) with calibrated review routing; SSE progress stream not done
+- [ ] Reuse input guardrails (PII masking, injection blocking) from the retail project (not done: only a length limit)
+- [x] Minimal Gradio demo (EN default, TR example), public link from Kaggle
+- [x] Docker compose: API + vLLM (written, untested: no Docker on Kaggle)
 
-**Done when:** demo GIF recorded.
+**Done when:** demo GIF recorded. ✅ (`assets/demo.gif`)
 
 ## Phase 11 — Documentation
 - [ ] README: problem, demo, architecture (Mermaid), the three results tables, design decisions

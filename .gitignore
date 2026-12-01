@@ -19,3 +19,7 @@ __pycache__/
 
 # os
 .DS_Store
+
+# screen recordings (only the GIF goes in assets/)
+*.mov
+*.mp4
