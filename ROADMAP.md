@@ -2,7 +2,7 @@
 
 Evidence-grounded verification of medical claims and LLM answers, with a fine-tuned bilingual (EN/TR) verifier, calibrated abstention and self-hosted inference.
 
-Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
+Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Kaggle, 2× T4)
 
 ---
 
@@ -89,8 +89,8 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 - [x] ECE + reliability table; temperature scaling vs isotonic, cross-fitted over claims
 - [x] Selective prediction: risk-coverage table, AUROC for error detection (Run A 0.750, DPO 0.736)
 - [x] Operating point: 80% coverage, accuracy 0.876 -> 0.923, NEI->SUPPORTS 65 -> 34 (20% to human review)
-- [x] Final model: Run A + isotonic calibration (`reports/calibration.md`)
-- [ ] Wire the threshold into the API response (`route: auto | human_review`)
+- [x] Final model: Run A (`reports/calibration.md`); served with temperature scaling re-fitted on the W8A8 model (`reports/calibration_w8a8.md`)
+- [x] Wire the threshold into the API response (`route: auto | human_review`), done in Phase 10
 
 **Done when:** calibration report exists and the routing threshold is chosen.
 
@@ -111,10 +111,10 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 **Done when:** demo GIF recorded. ✅ (`assets/demo.gif`)
 
 ## Phase 11 — Documentation
-- [ ] README: problem, demo, architecture (Mermaid), the three results tables, design decisions
-- [ ] Intended use / not a medical device; short risk table
-- [ ] Model card + data card (sources, licenses, translation process)
-- [ ] Limitations and future work
+- [x] README: problem, demo, architecture (Mermaid), dev and final test results, design decisions
+- [x] Intended use / not a medical device; short risk table
+- [x] Model card + data card (`docs/MODEL_CARD.md`, `docs/DATA_CARD.md`)
+- [x] Limitations and future work
 
 ---
 
@@ -153,7 +153,7 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 | Base model for DPO and the pipeline: Run A (EN-only SFT) | Run B (+25% TR) gave no significant gain in either language; Run A is simpler and transfers to TR with a small gap (-2.9 on HealthVer). TR input: direct (fast) or translate-test (+2.0, extra call) |
 | Final model chosen after calibration, not after DPO | DPO moved the model in the intended direction but only slightly (fewer NEI->SUPPORTS, at a cost in REFUTES recall). A calibrated confidence threshold controls the same risk trade-off explicitly; pick Run A vs DPO on the risk-coverage curve |
 | Choose the model at the operating point, not by calibration (ECE) | ECE can be repaired afterwards with a monotone calibrator. AUROC: no significant difference (DPO -0.013, CI [-0.060, +0.029]); accuracy at 80% coverage: Run A better (+1.1, p = 0.03). DPO is better calibrated (isotonic ECE 0.016 vs 0.038); Run A is simpler (no DPO stage) |
-| Isotonic over temperature scaling | Run A's reliability curve is mis-shaped (over- and under-confident in different ranges); one temperature cannot fix that, a monotone map can, without changing which claims are routed |
+| Isotonic over temperature scaling (analysis); temperature in serving | Run A's reliability curve is mis-shaped (over- and under-confident in different ranges); one temperature cannot fix that, a monotone map can. Serving uses the temperature re-fitted on the W8A8 model (one exported number): the routing threshold is unaffected and the displayed confidence errs on the conservative side; isotonic in serving is future work |
 | Operating point: 80% coverage | Halves NEI->SUPPORTS at a 20% review rate; a single threshold that a deployment can move |
 
 ## Repository structure
@@ -161,20 +161,23 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 ```
 .
 ├── src/claimlens/
-│   ├── data/          # loaders, schema, translation
+│   ├── data/          # loaders, schema, translation, Turkish splits
 │   ├── retrieval/     # bm25, dense, hybrid, rerank, rationale selection
-│   ├── verifier/      # prompts, parsing, model clients
-│   ├── training/      # sft, dpo data builders + trainers
-│   ├── pipeline/      # LangGraph graph, aggregation, conflict, calibration
-│   ├── serving/       # vLLM client, load tests
-│   └── api/           # FastAPI app
-├── configs/           # one YAML per experiment
-├── scripts/           # CLI entry points
-├── evals/             # metric code + eval runners
-├── reports/           # generated tables and plots
-├── notebooks/         # GPU training notebooks (Colab/RunPod)
-├── tests/
-└── .github/workflows/
+│   ├── verifier/      # prompts, parsing, vLLM client, metrics, confidence, significance
+│   ├── training/      # SFT and DPO data, DPO loss and trainer
+│   ├── pipeline/      # LangGraph graph, decomposition, aggregation, review queue
+│   └── api/           # FastAPI app and pipeline builder
+├── configs/           # one YAML per experiment / service
+├── scripts/           # CLI entry points (training, evaluation, reports, serving)
+├── reports/           # generated tables (dev and final test)
+├── resources/         # translation caches, DPO pairs, serving calibration
+├── annotations/       # translation review sheets (prefilled_by=llm)
+├── notebooks/kaggle/  # GPU notebooks 01-10
+├── demo/              # Gradio UI
+├── docker/            # compose file (untested)
+├── docs/              # model card, data card
+├── assets/            # demo GIF
+└── tests/
 ```
 
 ## Final evaluation

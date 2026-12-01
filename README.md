@@ -4,12 +4,32 @@
 
 **Evidence-grounded verification of medical claims, with a fine-tuned small verifier that runs on a free GPU.**
 
-Given a health claim and scientific evidence, ClaimLens decides whether the evidence **supports** it, **refutes** it, or is **not enough** to say (NEI), and it points to the exact evidence sentences behind the verdict. It works for English and Turkish claims (evidence stays English).
+Given a health claim, or a whole LLM answer, ClaimLens:
 
-It is a verification component, not a chatbot: a claim or a full answer in, one structured verdict per atomic claim out, with a route to human review when it is not sure.
+1. Splits the input into atomic claims.
+2. Retrieves scientific abstracts.
+3. Decides for each abstract whether it **supports** the claim, **refutes** it, or is **not enough** to say (NEI).
+4. Combines these into one verdict per claim, using **conflicting** when the sources disagree.
+5. Sends verdicts it is unsure about to a human.
+
+Every verdict points to the exact evidence sentences behind it. Claims can be English or Turkish; the evidence stays English.
+
+It is a verification component, not a chatbot. One claim's report from the demo (shortened):
 
 ```json
-{"rationale": [2, 5], "label": "REFUTES"}
+{
+  "claim": "Statins may reduce the risk of heart attacks.",
+  "label": "SUPPORTS",
+  "confidence": 0.83,
+  "route": "auto",
+  "documents": [
+    {
+      "title": "The benefits of statins in people without established cardiovascular disease ...: meta-analysis of randomised controlled trials",
+      "label": "SUPPORTS",
+      "rationale": ["Treatment with statins significantly reduced the risk of all cause mortality (odds ratio 0.88, ...), major coronary events (0.70, ...) ..."]
+    }
+  ]
+}
 ```
 
 > **Status:** complete research prototype; the final numbers on the held-out test sets are below. See [ROADMAP.md](ROADMAP.md).
@@ -22,7 +42,7 @@ A live run on Kaggle (2× T4): the W8A8 verifier on one GPU, the decomposer and 
 
 - **A decomposed answer.** "Statins lower LDL cholesterol. They may also reduce the risk of heart attacks, and taking them at night is required for them to work." becomes three claims. The heart-attack claim is SUPPORTED by an RCT meta-analysis (0.83), and the hedge "may" survives decomposition. The planted false claim about taking statins at night gets NEI: no abstract supports it.
 - **Turkish.** "D vitamini takviyesi yaşlılarda kırık riskini azaltır." retrieves the same English abstracts as its English version and gets the same verdict (0.72 vs 0.71).
-- **A risky approval, shown on purpose.** "Vitamin D supplementation reduces the risk of fractures in older adults" is SUPPORTED at 0.71, just above the review threshold (0.64), on indirect evidence: a study that estimates optimal intake, and a correlation in postmenopausal women. Calibrated routing halves such approvals on dev; it does not remove them. Likewise, "Statins lower LDL cholesterol" is supported by a gallstone abstract, because the 5,183-abstract corpus has no direct one.
+- **A risky approval, shown on purpose.** "Vitamin D supplementation reduces the risk of fractures in older adults" is SUPPORTED at 0.71, just above the review threshold (0.64), on indirect evidence: a study that estimates optimal intake, and a correlation in postmenopausal women. Calibrated routing halves such approvals on dev and on test; it does not remove them. Likewise, "Statins lower LDL cholesterol" is supported by a gallstone abstract, because the 5,183-abstract corpus has no direct one.
 
 ## Why this is hard
 
@@ -85,7 +105,7 @@ The metric code was validated against the BEIR reference first (BM25 nDCG@10 0.6
 
 ### 2. Verifier: zero-shot vs fine-tuned (Qwen3.5-4B, 16-bit LoRA)
 
-| model | HealthVer macro-F1 | HealthVer REFUTES F1 | SciFact macro-F1 | p50 latency (T4) |
+| model | HealthVer macro-F1 | HealthVer REFUTES F1 | SciFact macro-F1 | p50 latency (T4, before the serving work of section 6) |
 |---|---|---|---|---|
 | Phi-4-mini, zero-shot | 0.511 | 0.263 | 0.574 | – |
 | Qwen3.5-4B, zero-shot | 0.621 | 0.567 | 0.606 | 10.0 s |
@@ -146,7 +166,8 @@ Routing the least confident verdicts to a human (English dev, Run A):
 | 70% | 30% | 0.929 | 20 |
 
 - **Calibration is not what decides a review queue.** DPO is better calibrated (isotonic ECE 0.016 vs 0.038), but calibration can be repaired afterwards with a monotone map. In separating right from wrong verdicts the two models are statistically indistinguishable (AUROC −0.013, 95% CI [−0.060, +0.029]; paired bootstrap over claims). At the operating point Run A is better: accuracy at 80% coverage 0.923 vs 0.908 (−1.1 points, CI [−2.5, −0.1], p = 0.03), and 34 vs 40 risky approvals kept ([`reports/calibration_significance.md`](reports/calibration_significance.md)).
-- **Final model: Run A + isotonic calibration**, operating at 80% coverage: one claim in five goes to a human, accuracy on the rest rises to 92.3% and risky approvals roughly halve. A single threshold, adjustable per deployment; DPO's whole training run moved the same error count from 60 to 55.
+- **Final model: Run A**, operating at 80% coverage: one claim in five goes to a human, accuracy on the rest rises to 92.3% and risky approvals roughly halve. A single threshold, adjustable per deployment; DPO's whole training run moved the same error count from 60 to 55.
+- **Served with temperature scaling, re-fitted on the W8A8 model** (T = 4.48, [`reports/calibration_w8a8.md`](reports/calibration_w8a8.md)): one number to export and apply. Isotonic is better calibrated (W8A8 dev ECE 0.041 vs 0.076). The routing threshold is unaffected; the confidence shown to users is conservative in the middle range (0.65 shown at 0.82 observed accuracy). Wiring isotonic into serving is listed under future work.
 - The English calibrator transfers to Turkish claims (ECE 0.109 → 0.009, AUROC 0.767), but the Turkish dev claims are translations of the English ones, so this is not an independent test.
 - Low-confidence verdicts are disproportionately SUPPORTS/REFUTES (empty-rationale NEI verdicts are the most confident), so the review queue is enriched in claims that need a decision.
 
@@ -169,17 +190,17 @@ Run A served with vLLM 0.34 on a single Tesla T4 (16 GB, `--dtype half`, up to 6
 
 ### 7. Full pipeline: decompose → retrieve → verify per abstract → aggregate → route
 
-**Claim-level verdicts.** A claim is checked against several abstracts. HealthVer annotates ~8 per claim, and 60 of the 230 dev claims have both supporting and refuting abstracts: a natural gold label for `CONFLICTING`. With oracle evidence ([`reports/aggregation.md`](reports/aggregation.md)):
+**Claim-level verdicts.** A claim is checked against several pieces of evidence. HealthVer annotates ~8 evidence passages per claim, and 60 of the 230 dev claims have both supporting and refuting passages: a natural gold label for `CONFLICTING`. With oracle evidence ([`reports/aggregation.md`](reports/aggregation.md)):
 
 | aggregation | 4-class macro-F1 | CONFLICTING P / R |
 |---|---|---|
 | majority vote (cannot say CONFLICTING) | 0.538 | – |
-| **any SUPPORTS / REFUTES abstract counts** | **0.782** | 0.78 / 0.78 |
-| abstracts below a confidence threshold ignored (threshold cross-fitted) | 0.772 | 0.79 / 0.75 |
+| **any SUPPORTS / REFUTES passage counts** | **0.782** | 0.78 / 0.78 |
+| passages below a confidence threshold ignored (threshold cross-fitted) | 0.772 | 0.79 / 0.75 |
 
 +0.24 macro-F1 over majority vote ([+0.20, +0.29]). A confidence threshold adds nothing (the verifier's SUPPORTS / REFUTES are already confident), so confidence is used only for routing.
 
-**Open domain** (SciFact dev, 81 claims, retrieval over all 5,183 abstracts, verifier W8A8; [`reports/pipeline/open_domain.md`](reports/pipeline/open_domain.md)):
+**Open domain** (SciFact dev, 81 claims, retrieval over all 5,183 abstracts, verifier W8A8; [`reports/pipeline/open_domain.md`](reports/pipeline/open_domain.md); the 300 test claims are in the final results above):
 
 | evidence | evidence recall | claim macro-F1 | Δ vs oracle (95% CI) | abstract label F1 |
 |---|---|---|---|---|
@@ -191,7 +212,7 @@ Run A served with vLLM 0.34 on a single Tesla T4 (16 GB, `--dtype half`, up to 6
 - Retrieval costs no measurable claim-level F1 at this sample size. More abstracts raise recall but add wrong SUPPORTS / REFUTES on irrelevant ones, so abstract-level F1 peaks at top-3.
 - **vLLM is not bit-reproducible across runs** (batch composition changes the numerics): an identical second run flipped 4 of 81 claim verdicts, and oracle macro-F1 moved from 0.817 to 0.780. Differences below ~0.04 on 81 claims are noise.
 
-**Latency** (one user, one claim, top-3, 2× T4): verification 1.26 s (P95 1.90 s). Retrieving a new claim takes about 2 s (1.90–2.06 s on four live demo requests: BM25, dense encoding and reranking 20 abstracts). The evaluation run reported 0.03 s, but only because the reranker's score cache already held those claim–abstract pairs from the accuracy table; the script now clears the cache before timing. End to end: **about 3.3 s per claim**, split roughly 60/40 between retrieval and the LLM. Decomposing a three-claim paragraph adds 1.3–2.2 s. Embedding the corpus takes 7 minutes once.
+**Latency** (one user, one claim, top-3, 2× T4): verification 1.26 s (P95 1.90 s). Retrieving a new claim takes about 2 s (1.90–2.06 s on four live demo requests: BM25, dense encoding and reranking 20 abstracts). The evaluation run reported 0.03 s, but only because the reranker's score cache already held those claim–abstract pairs from the accuracy table; the script now clears the cache before timing. End to end: **about 3.3 s per claim**, split roughly 60/40 between retrieval and the LLM; the final test run measured 3.48 s P50 (4.29 s P95) with the cache cleared. Decomposing a three-claim paragraph adds 1.3–2.2 s. Embedding the corpus takes 7 minutes once.
 
 **Decomposition** (base Qwen3.5-4B, W8A8; 60 synthetic paragraphs, each three SciFact dev claims in a row):
 
@@ -212,10 +233,12 @@ Run A served with vLLM 0.34 on a single Tesla T4 (16 GB, `--dtype half`, up to 6
 | JSON-schema-guided decoding, rationale before label | 100% parseable output; the label is conditioned on the evidence the model chose. |
 | Verifier reads the full abstract | Best sentence-level rationale selection reached F1 ≈ 0.5: too weak to filter evidence before the verifier. |
 | W8A8 (INT8) for serving, not 4-bit | On a T4, 4-bit weight-only wins only for a single user; under load INT8 tensor cores win (+37% vs +9% throughput over fp16) and cost half a point of F1 instead of two. |
-| Claim verdict: any SUPPORTS / REFUTES abstract counts; both → `CONFLICTING` | Beats majority vote by 0.24 macro-F1 on HealthVer dev; a confidence threshold did not help, so it was dropped. |
+| Claim verdict: any SUPPORTS / REFUTES source counts; both → `CONFLICTING` | Beats majority vote by 0.24 macro-F1 on HealthVer dev; a confidence threshold did not help, so it was dropped. |
 | `CONFLICTING` always goes to human review | Choosing between contradicting sources is a judgement call, not a model output. |
 | Decomposition never drops input | The model silently returned nothing for 5 of 60 paragraphs; the pipeline falls back to sentences and says so in the report. |
 | vLLM pinned; the UI in its own environment | `uv add fastapi` wrote a lower bound vLLM 0.34 cannot meet, and uv silently installed an older vLLM that could not load the Qwen3.5 tokenizer. Pinning turned the silent downgrade into a resolver error. |
+| Test sets touched once, at the end | Every choice (model, quantization, threshold, tau, top-k) was made on dev; the final run reports what held and what did not, without retuning. |
+| Latency measured with caches cleared | A warm reranker cache made retrieval look free (0.03 s instead of ~2 s) and the LLM look like 98% of the time; the demo exposed it. |
 | Free compute only | Development on a MacBook M1 (16 GB); GPU jobs as background Kaggle notebooks on 2× T4 ([`notebooks/kaggle/`](notebooks/kaggle/)), both GPUs used in parallel. |
 
 ## API and demo
@@ -241,42 +264,48 @@ Each response also includes per-stage timings. `GET /reviews` lists the human-re
 
 ```mermaid
 flowchart LR
-    subgraph Data
-        SF[SciFact] --> U[unified schema]
-        HV[HealthVer] --> U
-        U --> TR[EN→TR translation<br/>checks + review]
-    end
-    subgraph Retrieval
-        Q[claim] --> BM[BM25] & DE[dense bge-m3]
-        BM & DE --> RRF[RRF fusion] --> RR[reranker]
-    end
-    subgraph Verifier
-        RR --> V[Qwen3.5-4B + LoRA<br/>SFT → DPO]
-        V --> J["{rationale ids, label}"]
-    end
-    subgraph Training
-        U --> SFT[SFT Run A / Run B]
-        SFT --> CF[cross-fitting<br/>held-out mistakes] --> DPO[DPO]
-    end
-    TR --> SFT
-    DPO --> V
+    IN["claim or LLM answer<br/>(EN / TR)"] --> D["decompose<br/>Qwen3.5-4B W8A8<br/>(sentence fallback)"]
+    D --> R["retrieve top-3<br/>BM25 + bge-m3 → RRF<br/>→ bge-reranker"]
+    R --> V["verify each abstract<br/>Qwen3.5-4B + LoRA, W8A8 on vLLM<br/>{rationale ids, label} + log-probs"]
+    V --> A["aggregate per claim<br/>SUPPORTS / REFUTES /<br/>CONFLICTING / NEI"]
+    A --> C["confidence<br/>(temperature-scaled)"]
+    C --> RT{"route"}
+    RT -->|"confident"| OUT["report<br/>(FastAPI /verify)"]
+    RT -->|"low confidence<br/>or CONFLICTING"| Q["human review queue<br/>(SQLite)"]
 ```
 
-Planned next: the review route in the API response, API and demo.
+Offline: SciFact + HealthVer → unified schema → EN→TR translation with checks and review → SFT (Run A; Run B with Turkish) → cross-fitted DPO pairs → DPO (evaluated, not used) → calibration → quantization. The graph is LangGraph; each stage is a plain function, timed per request.
 
 ## Limitations
 
 - **HealthVer splits share topics** (claim-disjoint, but every dev topic appears in train), so HealthVer scores are optimistic. SciFact results point the same way but its dev set is small (95 examples).
 - **Single seed** per training run.
 - **No input guardrails yet** beyond a length limit: no PII masking or prompt-injection filtering.
-- **Decomposition was tested only on synthetic paragraphs** (concatenated claims), and the open-domain set is small (81 claims).
-- **Calibration was fitted on the fp16 model.** The served W8A8 model's probabilities may shift; the temperature and routing threshold must be re-fitted on its outputs before use.
+- **Decomposition was tested only on synthetic paragraphs** (concatenated claims).
+- **Confidence discriminates less well on test than on dev** (AUROC 0.64 vs 0.75), so the review route catches fewer errors than the dev numbers promise.
+- **Small corpus.** 5,183 SciFact abstracts: absence of evidence gives NEI, not REFUTES, and indirect evidence can be read as support (see the demo).
 - **Turkish claims are machine translations.** Real user Turkish is noisier; the cross-lingual numbers are likely optimistic.
 - **Turkish translations were reviewed by an LLM (Claude, a third model family), not by a human annotator.** The Turkish train subset was only partly reviewed (~15% residual noise estimated from a random sample).
 
-## Intended use
+## Future work
 
-Research and engineering demonstration. **Not a medical device** and not intended for diagnosis or treatment decisions.
+- Isotonic calibration in serving; a larger, natural Turkish test set; human review of the Turkish train subset.
+- A larger corpus (SciFact-Open, 500K abstracts) and a sufficiency check before answering SUPPORTS.
+- Input guardrails (PII masking, prompt-injection filtering); a streamed progress response.
+- Decomposition evaluated on real LLM answers; the QLoRA (Phi-4-mini) and cross-dataset ablations from the roadmap.
+
+## Intended use and risks
+
+Research and engineering demonstration. **Not a medical device** and not intended for diagnosis or treatment decisions. Details: [model card](docs/MODEL_CARD.md), [data card](docs/DATA_CARD.md).
+
+| risk | mitigation in ClaimLens | what remains |
+|---|---|---|
+| Approving a claim the evidence does not back (NEI → SUPPORTS) | Calibrated routing (20% to review on dev) halves these; `CONFLICTING` always goes to review | 37 of 72 remain on English test; indirect evidence can look supportive |
+| Evidence missing from the corpus | NEI when nothing relevant is found | NEI is not REFUTES: a false claim with no direct counter-evidence is not flagged as false |
+| Turkish input | Same pipeline, cross-lingual; Turkish claims go to review more often | Evaluated on machine translations; real user Turkish is noisier |
+| Decomposition changes the input | Sentence fallback instead of dropping text; hedges and negations checked in evaluation | One contrast clause was dropped in the synthetic test |
+| Over-trust in the confidence number | Shown confidence is conservative in the middle range | It ranks errors less well on test than on dev |
+| Prompt injection, personal data | Length limit only | Not addressed |
 
 ## Reproduce
 
@@ -290,4 +319,19 @@ uv run python scripts/significance.py --suite run_b
 uv run pytest
 ```
 
-Fine-tuning and vLLM evaluation run on Kaggle (2× T4): import a notebook from [`notebooks/kaggle/`](notebooks/kaggle/), enable GPU, internet and an `HF_TOKEN` secret, then *Save & Run All*. Every run writes its config-driven report to `reports/`.
+GPU work runs on Kaggle (2× T4). Import a notebook from [`notebooks/kaggle/`](notebooks/kaggle/), enable GPU, internet and an `HF_TOKEN` secret, add the inputs listed below, then *Save & Run All*; each notebook ends by packing its predictions and reports into a `.tar.gz`, and the local scripts build the tables from those.
+
+| notebook | does | input |
+|---|---|---|
+| `01_run_a_sft_en` | Run A: English SFT, dev evaluation | – |
+| `02_run_b_sft_entr_and_xling` | Run B (+25% Turkish), cross-lingual evaluation | – |
+| `03_dpo_crossfit_pairs` | two claim-disjoint SFT models, held-out mistakes → DPO pairs | – |
+| `04_dpo_train_eval` | DPO on Run A, evaluation | Run A adapter |
+| `05_calibration_logprobs` | Run A and DPO with label log-probs | both adapters |
+| `06_serving_quantization` | fp16 / W8A8 / W4A16 quality and latency | Run A adapter |
+| `07_pipeline_open_domain` | full pipeline on SciFact dev, decomposition test | Run A adapter |
+| `08_models_and_calibration` | builds the served W8A8 models (kept as output), re-fits calibration | Run A adapter |
+| `09_demo` | API + Gradio demo with a public link (run interactively) | output of 08 |
+| `10_final_test` | one-time evaluation on the test sets | output of 08 |
+
+Local reports: `scripts/significance.py`, `calibrate.py`, `serving_report.py`, `eval_aggregation.py`, `final_test.py`.
