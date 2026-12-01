@@ -20,6 +20,8 @@
 | route | 0.000 | 0.000 |
 | total | 1.285 | 1.927 |
 
+> **Correction:** the retrieval times above came from a warm reranker score cache (the same claims had just been retrieved for the accuracy table). Uncached retrieval takes about 2 s per claim (live demo); `scripts/eval_open_domain.py` now clears the cache before timing.
+
 Routed to human review (CONFLICTING): 2 of 81 claims.
 
 ## Decomposition: 60 synthetic paragraphs of 3 claims (`qwen35-4b-w8a8`)

@@ -98,7 +98,7 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 - [x] Merge LoRA, serve with vLLM (OpenAI-compatible server)
 - [x] Quantize (data-free W8A8 and W4A16; AWQ dropped: no Marlin kernels on T4); compare with fp16: quality (bootstrap), P50/P95/P99, throughput → W8A8 chosen
 - [x] Load test script with fixed concurrency levels (1/8/32/64, `scripts/bench_serving.py`)
-- [x] Latency budget per stage: verification is 98% of a claim's 1.3 s (`reports/pipeline/open_domain.md`)
+- [x] Latency budget per stage: about 3.3 s per claim, retrieval ~2 s and verification ~1.3 s (the first measurement of 0.03 s for retrieval was a reranker-cache artefact)
 
 **Done when:** latency table exists with hardware noted.
 

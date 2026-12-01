@@ -141,7 +141,7 @@ Run A served with vLLM 0.34 on a single Tesla T4 (16 GB, `--dtype half`, up to 6
 - Retrieval costs no measurable claim-level F1 at this sample size. More abstracts raise recall but add wrong SUPPORTS / REFUTES on irrelevant ones, so abstract-level F1 peaks at top-3.
 - **vLLM is not bit-reproducible across runs** (batch composition changes the numerics): an identical second run flipped 4 of 81 claim verdicts, and oracle macro-F1 moved from 0.817 to 0.780. Differences below ~0.04 on 81 claims are noise.
 
-**Latency** (one user, one claim, top-3, 2× T4): retrieval 0.03 s, verification 1.26 s (P95 1.90 s), total **1.29 s (P95 1.93 s)**. The LLM is 98% of the time. Decomposing a three-claim paragraph adds 2.2 s (P95 3.0 s). Embedding the corpus takes 7 minutes once.
+**Latency** (one user, one claim, top-3, 2× T4): verification 1.26 s (P95 1.90 s). Retrieving a new claim takes about 2 s (1.90–2.06 s on four live demo requests: BM25, dense encoding and reranking 20 abstracts). The evaluation run reported 0.03 s, but only because the reranker's score cache already held those claim–abstract pairs from the accuracy table; the script now clears the cache before timing. End to end: **about 3.3 s per claim**, split roughly 60/40 between retrieval and the LLM. Decomposing a three-claim paragraph adds 1.3–2.2 s. Embedding the corpus takes 7 minutes once.
 
 **Decomposition** (base Qwen3.5-4B, W8A8; 60 synthetic paragraphs, each three SciFact dev claims in a row):
 

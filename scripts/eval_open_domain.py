@@ -37,6 +37,7 @@ from claimlens.pipeline.graph import Pipeline, PipelineConfig
 from claimlens.pipeline.review_queue import ReviewQueue
 from claimlens.pipeline.verify import DocumentVerifier
 from claimlens.retrieval.registry import build_retriever
+from claimlens.retrieval.rerank import ScoreCache
 from claimlens.verifier.client import LLMClient
 from claimlens.verifier.evaluate import load_examples
 
@@ -168,6 +169,11 @@ def main(
         }
 
     # ---- 2. latency budget (one user, claim by claim) -------------------------------------
+    # The accuracy run above already scored these claim-abstract pairs; a warm reranker cache
+    # would make retrieval look free (it measured 0.03 s this way; uncached it is ~2 s).
+    scorer = getattr(retriever, "scorer", None)
+    if scorer is not None and hasattr(scorer, "cache"):
+        scorer.cache = ScoreCache(None)
     pcfg = PipelineConfig(**cfg["pipeline"])
     queue_path = Path("outputs/pipeline/review_queue.sqlite")
     queue_path.unlink(missing_ok=True)
