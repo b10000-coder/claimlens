@@ -75,12 +75,12 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 **Done when:** "SFT+DPO" row exists; final model chosen.
 
 ## Phase 7 — Multi-agent pipeline 🖥️
-- [ ] Claim decomposition (answer → atomic claims)
-- [ ] LangGraph graph: decompose → retrieve → select rationales → verify per document → aggregate → conflict detection → calibrate → route
-- [ ] Conflict detection: strong SUPPORTS and REFUTES among top sources → `CONFLICTING`
-- [ ] Consensus: agreement across per-document verdicts / N samples
-- [ ] Human-review queue (SQLite) for low-confidence outputs
-- [ ] End-to-end (open-domain) eval: retrieval + verification together
+- [x] Claim decomposition (answer → atomic claims); sentence fallback when the model returns nothing; synthetic eval
+- [x] LangGraph graph: decompose → retrieve → verify per document → aggregate (incl. conflict) → route (rationales come from the verifier itself)
+- [x] Conflict detection: SUPPORTS and REFUTES among the sources → `CONFLICTING` (HealthVer dev P / R 0.78)
+- [x] Consensus across per-document verdicts; N-sample self-consistency dropped (N× cost under greedy decoding)
+- [x] Human-review queue (SQLite) for low-confidence and `CONFLICTING` outputs
+- [x] End-to-end (open-domain) eval on SciFact dev: retrieval at top-3 costs no measurable claim-level F1
 
 **Done when:** one call returns a per-claim structured report.
 
@@ -98,7 +98,7 @@ Legend: 🖥️ local (CPU is fine) · ⚡ needs GPU (Colab / RunPod / Vast)
 - [x] Merge LoRA, serve with vLLM (OpenAI-compatible server)
 - [x] Quantize (data-free W8A8 and W4A16; AWQ dropped: no Marlin kernels on T4); compare with fp16: quality (bootstrap), P50/P95/P99, throughput → W8A8 chosen
 - [x] Load test script with fixed concurrency levels (1/8/32/64, `scripts/bench_serving.py`)
-- [ ] Latency budget breakdown per pipeline stage (after Phase 7: needs the full pipeline)
+- [x] Latency budget per stage: verification is 98% of a claim's 1.3 s (`reports/pipeline/open_domain.md`)
 
 **Done when:** latency table exists with hardware noted.
 

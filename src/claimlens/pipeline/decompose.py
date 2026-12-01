@@ -1,6 +1,7 @@
 """Split a free-text answer into atomic, self-contained claims with an instruction model."""
 
 import json
+import logging
 import re
 
 from openai import OpenAI
@@ -19,6 +20,15 @@ Return JSON: {"claims": ["...", "..."]}. Return {"claims": []} if there is nothi
 
 Text:
 """
+
+log = logging.getLogger(__name__)
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(])")
+
+
+def split_sentences(text: str) -> list[str]:
+    """Fallback when the model returns nothing: one claim per sentence (never drop input)."""
+    return [s.strip() for s in _SENTENCE_END.split(text.strip()) if s.strip()]
+
 
 CLAIMS_SCHEMA = {
     "type": "object",
@@ -72,7 +82,11 @@ class Decomposer:
             },
             extra_body=self.extra_body,
         )
-        return parse_claims(resp.choices[0].message.content or "")
+        raw = resp.choices[0].message.content or ""
+        claims = parse_claims(raw)
+        if not claims:
+            log.warning("decomposer returned no claims; raw output: %r", raw[:500])
+        return claims
 
 
 # ---- evaluation helpers -------------------------------------------------------------------

@@ -117,6 +117,39 @@ Run A served with vLLM 0.34 on a single Tesla T4 (16 GB, `--dtype half`, up to 6
 - **Quality:** both drops are significant, but W8A8's is half a point. SciFact dev (95 examples) is too small to tell (0.791 / 0.816 / 0.810).
 - **Choice: W8A8** for serving: near-lossless, the best throughput and tail latency under load, and 3.2× more KV cache than fp16. Full table by concurrency: [`reports/serving.md`](reports/serving.md).
 
+### 7. Full pipeline: decompose → retrieve → verify per abstract → aggregate → route
+
+**Claim-level verdicts.** A claim is checked against several abstracts. HealthVer annotates ~8 per claim, and 60 of the 230 dev claims have both supporting and refuting abstracts: a natural gold label for `CONFLICTING`. With oracle evidence ([`reports/aggregation.md`](reports/aggregation.md)):
+
+| aggregation | 4-class macro-F1 | CONFLICTING P / R |
+|---|---|---|
+| majority vote (cannot say CONFLICTING) | 0.538 | – |
+| **any SUPPORTS / REFUTES abstract counts** | **0.782** | 0.78 / 0.78 |
+| abstracts below a confidence threshold ignored (threshold cross-fitted) | 0.772 | 0.79 / 0.75 |
+
++0.24 macro-F1 over majority vote ([+0.20, +0.29]). A confidence threshold adds nothing (the verifier's SUPPORTS / REFUTES are already confident), so confidence is used only for routing.
+
+**Open domain** (SciFact dev, 81 claims, retrieval over all 5,183 abstracts, verifier W8A8; [`reports/pipeline/open_domain.md`](reports/pipeline/open_domain.md)):
+
+| evidence | evidence recall | claim macro-F1 | Δ vs oracle (95% CI) | abstract label F1 |
+|---|---|---|---|---|
+| oracle (annotated abstracts) | 1.00 | 0.780 | – | 0.776 |
+| retrieved top-1 | 0.76 | 0.787 | +0.008 [−0.045, +0.061] | 0.635 |
+| **retrieved top-3 (default)** | 0.92 | 0.777 | −0.003 [−0.049, +0.039] | **0.686** |
+| retrieved top-5 | 0.96 | 0.765 | −0.015 [−0.067, +0.033] | 0.655 |
+
+- Retrieval costs no measurable claim-level F1 at this sample size. More abstracts raise recall but add wrong SUPPORTS / REFUTES on irrelevant ones, so abstract-level F1 peaks at top-3.
+- **vLLM is not bit-reproducible across runs** (batch composition changes the numerics): an identical second run flipped 4 of 81 claim verdicts, and oracle macro-F1 moved from 0.817 to 0.780. Differences below ~0.04 on 81 claims are noise.
+
+**Latency** (one user, one claim, top-3, 2× T4): retrieval 0.03 s, verification 1.26 s (P95 1.90 s), total **1.29 s (P95 1.93 s)**. The LLM is 98% of the time. Decomposing a three-claim paragraph adds 2.2 s (P95 3.0 s). Embedding the corpus takes 7 minutes once.
+
+**Decomposition** (base Qwen3.5-4B, W8A8; 60 synthetic paragraphs, each three SciFact dev claims in a row):
+
+- 163/180 claims recovered. 15 of the 17 misses are five paragraphs for which the model returned **no claims at all**: a silent failure. The pipeline now falls back to one claim per sentence and marks the report (`decomposition: "fallback"`); the numbers here are from before that fix.
+- Hedges: none changed. Negations: two flagged, both the same claim; once "not" became "rather than" (meaning kept), once the contrast "not subcutaneous fat" was dropped (information lost).
+- 159/163 recovered claims got the same verdict as the original claim on its own.
+- This is an easy test: the input sentences are already atomic claims. Real LLM answers will be harder.
+
 ## Engineering decisions worth reading
 
 | decision | why |
@@ -129,6 +162,9 @@ Run A served with vLLM 0.34 on a single Tesla T4 (16 GB, `--dtype half`, up to 6
 | JSON-schema-guided decoding, rationale before label | 100% parseable output; the label is conditioned on the evidence the model chose. |
 | Verifier reads the full abstract | Best sentence-level rationale selection reached F1 ≈ 0.5: too weak to filter evidence before the verifier. |
 | W8A8 (INT8) for serving, not 4-bit | On a T4, 4-bit weight-only wins only for a single user; under load INT8 tensor cores win (+37% vs +9% throughput over fp16) and cost half a point of F1 instead of two. |
+| Claim verdict: any SUPPORTS / REFUTES abstract counts; both → `CONFLICTING` | Beats majority vote by 0.24 macro-F1 on HealthVer dev; a confidence threshold did not help, so it was dropped. |
+| `CONFLICTING` always goes to human review | Choosing between contradicting sources is a judgement call, not a model output. |
+| Decomposition never drops input | The model silently returned nothing for 5 of 60 paragraphs; the pipeline falls back to sentences and says so in the report. |
 | Free compute only | Development on a MacBook M1 (16 GB); GPU jobs as background Kaggle notebooks on 2× T4 ([`notebooks/kaggle/`](notebooks/kaggle/)), both GPUs used in parallel. |
 
 ## Architecture
@@ -156,12 +192,13 @@ flowchart LR
     DPO --> V
 ```
 
-Planned next: claim decomposition for full LLM answers, per-source verdicts with conflict detection (`CONFLICTING`), the review route in the API response, API and demo.
+Planned next: the review route in the API response, API and demo.
 
 ## Limitations
 
 - **HealthVer splits share topics** (claim-disjoint, but every dev topic appears in train), so HealthVer scores are optimistic. SciFact results point the same way but its dev set is small (95 examples).
 - **Single seed** per training run.
+- **Decomposition was tested only on synthetic paragraphs** (concatenated claims), and the open-domain set is small (81 claims).
 - **Calibration was fitted on the fp16 model.** The served W8A8 model's probabilities may shift; the temperature and routing threshold must be re-fitted on its outputs before use.
 - **Turkish claims are machine translations.** Real user Turkish is noisier; the cross-lingual numbers are likely optimistic.
 - **Turkish translations were reviewed by an LLM (Claude, a third model family), not by a human annotator.** The Turkish train subset was only partly reviewed (~15% residual noise estimated from a random sample).

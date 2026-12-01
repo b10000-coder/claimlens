@@ -18,6 +18,7 @@ from langgraph.graph import END, START, StateGraph
 
 from claimlens.data.schema import Document, Label
 from claimlens.pipeline.aggregate import ClaimLabel, DocVerdict, aggregate
+from claimlens.pipeline.decompose import split_sentences
 from claimlens.pipeline.report import ClaimReport, DocumentFinding, Report
 from claimlens.pipeline.review_queue import ReviewQueue
 from claimlens.pipeline.verify import PairResult
@@ -27,6 +28,7 @@ from claimlens.retrieval.base import Retriever
 class State(TypedDict, total=False):
     text: str
     decompose: bool
+    decomposition: str
     claims: list[str]
     retrieved: list[list[str]]  # doc ids per claim
     results: list[list[PairResult]]  # per claim, aligned with retrieved
@@ -76,9 +78,12 @@ class Pipeline:
     # ---- nodes -------------------------------------------------------------------------
     def decompose(self, state: State) -> State:
         text = state["text"].strip()
-        if state.get("decompose") and self.decomposer is not None:
-            return {"claims": self.decomposer(text)}
-        return {"claims": [text] if text else []}
+        if state.get("decompose") and self.decomposer is not None and text:
+            claims = self.decomposer(text)
+            if claims:
+                return {"claims": claims, "decomposition": "model"}
+            return {"claims": split_sentences(text), "decomposition": "fallback"}
+        return {"claims": [text] if text else [], "decomposition": "off"}
 
     def retrieve(self, state: State) -> State:
         rankings = self.retriever.search(state["claims"], self.config.top_k)
@@ -141,7 +146,10 @@ class Pipeline:
     def run(self, text: str, decompose: bool = False) -> Report:
         state = self.graph.invoke({"text": text, "decompose": decompose, "timings_s": {}})
         return Report(
-            input=text, claims=state.get("reports", []), timings_s=state.get("timings_s", {})
+            input=text,
+            decomposition=state.get("decomposition", "off"),
+            claims=state.get("reports", []),
+            timings_s=state.get("timings_s", {}),
         )
 
 

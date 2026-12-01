@@ -8,6 +8,9 @@ from claimlens.data.schema import Label
 from claimlens.pipeline.aggregate import ClaimLabel
 
 Route = Literal["auto", "human_review"]
+# off: input taken as one claim; model: split by the decomposer; fallback: the decomposer
+# returned nothing, so the input was split into sentences instead of being dropped.
+Decomposition = Literal["off", "model", "fallback"]
 
 
 class DocumentFinding(BaseModel):
@@ -28,5 +31,6 @@ class ClaimReport(BaseModel):
 
 class Report(BaseModel):
     input: str
+    decomposition: Decomposition = "off"
     claims: list[ClaimReport]
     timings_s: dict[str, float]

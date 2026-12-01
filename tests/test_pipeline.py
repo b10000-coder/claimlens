@@ -76,11 +76,29 @@ def test_low_confidence_routed_and_decomposition():
     assert [c.route for c in r.claims] == ["auto", "human_review"]
 
 
-def test_empty_decomposition_skips_verification():
-    p = make({})
+def test_empty_decomposition_falls_back_to_sentences():
+    p = make({("B is not C.", "d0"): (Label.REFUTES, 0.9)})
     p.decomposer = lambda text: []
-    r = p.run("hello", decompose=True)
+    r = p.run("A causes B. B is not C.", decompose=True)
+    assert r.decomposition == "fallback"
+    assert [c.claim for c in r.claims] == ["A causes B.", "B is not C."]
+    assert r.claims[1].label == ClaimLabel.REFUTES
+
+
+def test_empty_input_skips_verification():
+    r = make({}).run("   ")
     assert r.claims == [] and "verify" not in r.timings_s
+
+
+def test_split_sentences():
+    from claimlens.pipeline.decompose import split_sentences
+
+    assert split_sentences("A is B. 50% of C are D! (E) is F") == [
+        "A is B.",
+        "50% of C are D!",
+        "(E) is F",
+    ]
+    assert split_sentences("e.g. vitamin D") == ["e.g. vitamin D"]
 
 
 def test_parse_claims():

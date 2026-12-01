@@ -218,7 +218,7 @@ def decomposition(cfg, claims, pipe, single, out_dir: Path, report: dict) -> lis
     dc = cfg["decomposition"]
     rng = random.Random(dc["seed"])
     texts = [c["claim"] for c in claims]
-    n_gold = n_found = n_pred = n_same = n_hedge = n_neg = 0
+    n_gold = n_found = n_pred = n_same = n_hedge = n_neg = n_fallback = 0
     times: list[float] = []
     examples = []
     with (out_dir / "decomposition.jsonl").open("w") as f:
@@ -227,6 +227,7 @@ def decomposition(cfg, claims, pipe, single, out_dir: Path, report: dict) -> lis
             paragraph = " ".join(g if g.rstrip().endswith(".") else g + "." for g in group)
             r = pipe.run(paragraph, decompose=True)
             times.append(r.timings_s.get("decompose", 0.0))
+            n_fallback += r.decomposition == "fallback"
             pred = [x.claim for x in r.claims]
             matches = match_claims(group, pred, dc["match_threshold"])
             n_gold += len(group)
@@ -245,11 +246,11 @@ def decomposition(cfg, claims, pipe, single, out_dir: Path, report: dict) -> lis
         f"## Decomposition: {dc['n_paragraphs']} synthetic paragraphs of "
         f"{dc['claims_per_paragraph']} claims (`{cfg['decomposer']['model']}`)",
         "",
-        "| claims recovered | extra claims | hedge changed | negation changed | "
-        "same verdict as the original claim | decompose P50 / P95 s |",
-        "|---|---|---|---|---|---|",
-        f"| {n_found}/{n_gold} ({n_found / n_gold:.0%}) | {n_pred - n_found} | {n_hedge} | "
-        f"{n_neg} | {n_same}/{n_found} ({n_same / max(n_found, 1):.0%}) | "
+        "| claims recovered | extra claims | sentence fallback | hedge changed | "
+        "negation changed | same verdict as the original claim | decompose P50 / P95 s |",
+        "|---|---|---|---|---|---|---|",
+        f"| {n_found}/{n_gold} ({n_found / n_gold:.0%}) | {n_pred - n_found} | {n_fallback} | "
+        f"{n_hedge} | {n_neg} | {n_same}/{n_found} ({n_same / max(n_found, 1):.0%}) | "
         f"{pct(times, 0.5):.2f} / {pct(times, 0.95):.2f} |",
         "",
         "Examples:",
@@ -261,6 +262,7 @@ def decomposition(cfg, claims, pipe, single, out_dir: Path, report: dict) -> lis
         "gold": n_gold,
         "recovered": n_found,
         "predicted": n_pred,
+        "fallback_paragraphs": n_fallback,
         "same_verdict": n_same,
         "hedge_changed": n_hedge,
         "negation_changed": n_neg,
